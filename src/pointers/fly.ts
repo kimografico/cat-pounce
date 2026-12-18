@@ -4,22 +4,36 @@ export const fly: Pointer = {
   id: 'fly',
   name: 'Mosca',
   rotates: true,
-  draw(ctx, time) {
-    const flap = 0.4 + Math.abs(Math.sin(time * 30)) * 0.5;
+  draw(ctx, time, speed) {
+    const flapSpeed = 12 + speed / 500;
+    const flap = Math.sin(time * flapSpeed) * 0.3;
 
     // Alas.
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
     ctx.save();
-    ctx.rotate(-flap);
+    ctx.fillStyle = 'rgba(220, 235, 245, 0.65)';
+    ctx.strokeStyle = 'rgba(160, 185, 200, 0.7)';
+    ctx.lineWidth = 0.6;
+
+    // Ala superior.
+    ctx.save();
+    ctx.translate(1, -3);
+    ctx.rotate(-flap - 0.2);
     ctx.beginPath();
-    ctx.ellipse(-2, -11, 10, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(-1, -6, 4, 10, -0.3, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
     ctx.restore();
+
+    // Ala inferior.
     ctx.save();
-    ctx.rotate(flap);
+    ctx.translate(1, 3);
+    ctx.rotate(flap + 0.2);
     ctx.beginPath();
-    ctx.ellipse(-2, 11, 10, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(-1, 6, 4, 10, 0.3, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
     ctx.restore();
 
     // Cuerpo.

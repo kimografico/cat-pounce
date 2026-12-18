@@ -5,6 +5,7 @@ export const laser: Pointer = {
   name: 'Láser',
   rotates: false,
   draw(ctx) {
+    ctx.scale(0.5, 0.5);
     const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 25);
     glow.addColorStop(0, 'rgba(255, 80, 80, 1)');
     glow.addColorStop(0.35, 'rgba(255, 0, 0, 0.95)');
