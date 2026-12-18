@@ -8,6 +8,8 @@ export type RemoteMessageType = RemoteMessage['type'];
 
 export const ROOM_CODE_LENGTH = 6;
 const ROOM_CODE_PATTERN = /^[A-Z0-9]{6}$/;
+// Sin caracteres ambiguos (0/O, 1/I) para que el código se lea bien en la tele.
+const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
 export function normalizeRoomCode(value: string): string {
   return value.trim().toUpperCase();
@@ -15,6 +17,17 @@ export function normalizeRoomCode(value: string): string {
 
 export function isValidRoomCode(value: string): boolean {
   return ROOM_CODE_PATTERN.test(value);
+}
+
+/** Genera un código de sala aleatorio de 6 caracteres. */
+export function createRoomCode(): string {
+  const bytes = new Uint8Array(ROOM_CODE_LENGTH);
+  globalThis.crypto.getRandomValues(bytes);
+  let code = '';
+  for (let i = 0; i < ROOM_CODE_LENGTH; i += 1) {
+    code += ROOM_CODE_CHARS[bytes[i]! % ROOM_CODE_CHARS.length];
+  }
+  return code;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

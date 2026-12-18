@@ -1,13 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
+import QRCode from 'qrcode';
 import { clampToBottomThird, createAutoState, stepAuto, type AutoState } from '../core/auto';
 import { createMovementState, stepMovement, type Vector } from '../core/movement';
 import { stepOrientation } from '../core/orientation';
-import { normalizeRoomCode } from '../core/protocol';
+import { createRoomCode, normalizeRoomCode } from '../core/protocol';
 import { pointers, type Pointer } from '../pointers';
 import { createTvRelayConnection, type TvConnectionStatus } from './relay';
 
 const CENTER_KEYS = new Set(['Enter', ' ']);
 const ARROW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
+const PLAY_PAUSE_KEYS = new Set([
+  'MediaPlayPause',
+  'Play',
+  'Pause',
+  'MediaPlay',
+  'MediaPause',
+  'p',
+  'P',
+]);
 const LONG_PRESS_MS = 600;
 
 function readDirection(pressed: ReadonlySet<string>): Vector {
@@ -46,7 +56,50 @@ function drawPointer(
 
 function roomFromLocation(): string {
   const params = new URLSearchParams(window.location.search);
-  return normalizeRoomCode(params.get('room') ?? '');
+  const fromUrl = normalizeRoomCode(params.get('room') ?? '');
+  return fromUrl || createRoomCode();
+}
+
+function isPlaceholderUrl(value: string): boolean {
+  return /TU-DOMINIO|TU-SUBDOMINIO|example\.com/i.test(value);
+}
+
+function isLocalHostName(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+}
+
+function buildRemoteUrl(room: string): string {
+  const configured = (import.meta.env.VITE_REMOTE_URL as string | undefined)?.trim();
+  if (configured && !isPlaceholderUrl(configured)) {
+    const url = new URL(configured);
+    url.searchParams.set('room', room);
+    return url.toString();
+  }
+
+  // Si el relay está configurado como URL pública, el mando se sirve desde ese mismo host.
+  const relay = (import.meta.env.VITE_RELAY_URL as string | undefined)?.trim();
+  if (relay && !isPlaceholderUrl(relay)) {
+    try {
+      const relayUrl = new URL(relay);
+      if (!isLocalHostName(relayUrl.hostname)) {
+        const url = new URL(relayUrl.toString());
+        url.protocol = relayUrl.protocol === 'wss:' ? 'https:' : 'http:';
+        url.pathname = '/remote.html';
+        url.search = '';
+        url.searchParams.set('room', room);
+        return url.toString();
+      }
+    } catch {
+      // Si la URL de relay no es válida, se usa el fallback local.
+    }
+  }
+
+  // Fallback útil en desarrollo/local: sirve remote.html desde el mismo origen.
+  const url = new URL(window.location.href);
+  url.pathname = url.pathname.replace(/index\.html$/, '').replace(/\/$/, '') + '/remote.html';
+  url.search = '';
+  url.searchParams.set('room', room);
+  return url.toString();
 }
 
 function connectionLabel(status: TvConnectionStatus): string {
@@ -69,6 +122,50 @@ export function App() {
   const [room] = useState(roomFromLocation);
   const [connectionStatus, setConnectionStatus] = useState<TvConnectionStatus>(room ? 'connecting' : 'idle');
   const [peerConnected, setPeerConnected] = useState(false);
+  const [showPairing, setShowPairing] = useState(true);
+  const [remoteUrl, setRemoteUrl] = useState(() => buildRemoteUrl(room));
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('room', room);
+    window.history.replaceState(null, '', url);
+  }, [room]);
+
+  useEffect(() => {
+    // Al conectar un móvil, ocultamos el código para no tapar el juego.
+    if (peerConnected) {
+      setShowPairing(false);
+    }
+  }, [peerConnected]);
+
+  useEffect(() => {
+    const nextRemoteUrl = buildRemoteUrl(room);
+    setRemoteUrl(nextRemoteUrl);
+
+    if (!showPairing || peerConnected) {
+      setQrDataUrl(null);
+      return;
+    }
+
+    let cancelled = false;
+    void QRCode.toDataURL(nextRemoteUrl, {
+      width: 220,
+      margin: 1,
+      errorCorrectionLevel: 'M',
+      color: { dark: '#ffffff', light: '#00000000' },
+    })
+      .then((dataUrl) => {
+        if (!cancelled) setQrDataUrl(dataUrl);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl(null);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [room, showPairing, peerConnected]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -176,6 +273,11 @@ export function App() {
       selectNextPointer();
     };
 
+    const togglePairing = () => {
+      // Play/Pausa muestra u oculta el código de emparejamiento.
+      setShowPairing((value) => !value);
+    };
+
     const handleKeyDown = (event: KeyboardEvent) => {
       if (ARROW_KEYS.has(event.key)) {
         event.preventDefault();
@@ -184,6 +286,14 @@ export function App() {
           disableAuto();
         }
         pressed.add(event.key);
+        return;
+      }
+
+      if (PLAY_PAUSE_KEYS.has(event.key)) {
+        event.preventDefault();
+        if (!event.repeat) {
+          togglePairing();
+        }
         return;
       }
 
@@ -340,6 +450,37 @@ export function App() {
   return (
     <div className="relative h-full w-full bg-black">
       <canvas ref={canvasRef} className="block h-full w-full bg-black" />
+
+      {room && showPairing && !peerConnected ? (
+        <div className="pointer-events-none absolute bottom-6 left-6 max-w-sm rounded-2xl bg-black/70 p-5 text-white ring-1 ring-white/15 backdrop-blur-sm">
+          <p className="text-xs tracking-[0.25em] text-white/60 uppercase">Conectar móvil</p>
+          <p className="mt-2 text-4xl font-semibold tracking-[0.25em]">{room}</p>
+          <p className="mt-3 text-sm leading-5 text-white/75">
+            Escanea el QR o abre el mando y escribe el código.
+          </p>
+          {qrDataUrl ? (
+            <img
+              src={qrDataUrl}
+              alt="Código QR para abrir el mando"
+              width={180}
+              height={180}
+              className="mt-4 h-[180px] w-[180px] rounded-lg bg-black/20"
+            />
+          ) : null}
+          <p className="mt-4 break-all text-xs text-white/55">{remoteUrl}</p>
+          <p className="mt-3 text-xs text-white/45">
+            Play/Pausa: mostrar u ocultar · El código se oculta al conectar
+          </p>
+        </div>
+      ) : null}
+
+      {room && !peerConnected && !showPairing ? (
+        <div className="pointer-events-none absolute bottom-6 left-6 rounded-lg bg-black/55 px-3 py-2 font-mono text-xs text-white/70">
+          <div>Sala: {room}</div>
+          <div>Play/Pausa: mostrar código</div>
+        </div>
+      ) : null}
+
       {room ? (
         <div className="pointer-events-none absolute top-4 left-4 rounded-lg bg-black/55 px-3 py-2 font-mono text-xs text-white/80">
           <div>Sala: {room}</div>

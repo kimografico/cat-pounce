@@ -20,6 +20,10 @@ function isPlaceholderRelayUrl(value: string): boolean {
   return /TU-SUBDOMINIO|TU-DOMINIO/i.test(value);
 }
 
+function isLocalHostName(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
+}
+
 function buildWebSocketUrl(room: string): string {
   const url = new URL(window.location.href);
   const protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -28,14 +32,23 @@ function buildWebSocketUrl(room: string): string {
   // Se puede sobrescribir con VITE_RELAY_URL (por ejemplo ws://127.0.0.1:8787/ws).
   const configured = (import.meta.env.VITE_RELAY_URL as string | undefined)?.trim();
   if (configured && !isPlaceholderRelayUrl(configured)) {
-    const relay = new URL(configured);
-    relay.searchParams.set('room', room);
-    relay.searchParams.set('role', 'remote');
-    return relay.toString();
+    try {
+      const relay = new URL(configured);
+      const pageIsLocal = isLocalHostName(url.hostname);
+      const relayIsLocal = isLocalHostName(relay.hostname);
+      // Si el bundle se compiló con URL local pero se sirve desde un host público,
+      // usa el host actual (el worker sirve el mando y el /ws en el mismo dominio).
+      if (!(relayIsLocal && !pageIsLocal)) {
+        relay.searchParams.set('room', room);
+        relay.searchParams.set('role', 'remote');
+        return relay.toString();
+      }
+    } catch {
+      // Si la URL configurada no es válida, se usa el fallback.
+    }
   }
 
-  const isLocalHost = url.hostname === 'localhost' || url.hostname === '127.0.0.1';
-  const host = isLocalHost ? `${url.hostname}:8787` : url.host;
+  const host = isLocalHostName(url.hostname) ? `${url.hostname}:8787` : url.host;
   const relay = new URL(`${protocol}//${host}/ws`);
   relay.searchParams.set('room', room);
   relay.searchParams.set('role', 'remote');

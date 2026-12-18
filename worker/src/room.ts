@@ -102,6 +102,9 @@ export class CatRoom {
       }
     }
 
+    // Roles ya presentes (excepto el que se va a reemplazar) para avisar al recién llegado.
+    const otherRoles = (Object.keys(existing) as Role[]).filter((role) => role !== roleParam);
+
     const pair = new WebSocketPair();
     const [client, server] = [pair[0], pair[1]];
     const attachment: SocketAttachment = { room, role: roleParam };
@@ -110,6 +113,10 @@ export class CatRoom {
     server.serializeAttachment(attachment);
 
     send(server, { type: 'welcome', room, role: roleParam });
+    for (const role of otherRoles) {
+      // Informa al recién llegado de quién ya estaba en la sala (útil tras reconexión).
+      send(server, { type: 'peer', role, event: 'joined' });
+    }
     this.broadcastPeer(server, { type: 'peer', role: roleParam, event: 'joined' });
 
     return new Response(null, { status: 101, webSocket: client });
