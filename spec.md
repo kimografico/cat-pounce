@@ -92,21 +92,30 @@ type RemoteMessage =
 
 Hacer en orden, una por sesión, con commit al terminar cada una.
 
-| #   | Tarea                                                                                       | Hecho cuando                                                                       |
-| --- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| 1   | Base del proyecto: `index.html` y `src/main.tsx` mínimos sobre la configuración ya incluida | `pnpm install` y `pnpm build` pasan                                                |
-| 2   | Canvas negro a pantalla completa con punto láser y bucle                                    | El punto se ve y escala al redimensionar                                           |
-| 3   | `core/movement`                                                                             | Aceleración, inercia y límites correctos                                           |
-| 4   | Entrada por teclado                                                                         | Las flechas mueven el punto en el PC                                               |
-| 5   | `cap add android` + manifest de TV (Capacitor ya está instalado)                            | El APK se abre desde el launcher                                                   |
-| 6   | Verificar teclas reales del mando                                                           | Todas las de la tabla llegan a la app; si alguna no, se resuelve en `MainActivity` |
-| 7   | `core/orientation`                                                                          | Giro suave, sin saltos entre -180° y 180°                                          |
-| 8   | Registro y punteros: láser, pez, ratón, mosca, lagartija                                    | Se cambian con el centro y miran hacia donde van                                   |
-| 9   | Modo automático                                                                             | Funciona 5 minutos sin salirse ni quedarse quieto más de 3 s                       |
-| 10  | Worker y Durable Object                                                                     | Dos clientes en una sala se comunican                                              |
-| 11  | `remote.html`: panel táctil, selector y modo automático                                     | Mueve el punto desde el móvil                                                      |
-| 12  | QR, emparejamiento y despliegue                                                             | Funciona con la tele y el móvil reales                                             |
-| 13  | Tests de `src/core` (solo cuando el usuario haya validado el comportamiento)                | `pnpm test` pasa                                                                   |
+| #   | Tarea                                                                        | Hecho cuando                                                                              |
+| --- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| 1   | Base del proyecto                                                            | `pnpm install` y `pnpm build` pasan                                                       |
+| 2   | Canvas negro a pantalla completa con punto láser y bucle                     | El punto se ve y escala al redimensionar                                                  |
+| 3   | `core/movement`                                                              | Aceleración, inercia y límites correctos                                                  |
+| 4   | Entrada por teclado                                                          | Las flechas mueven el punto en el navegador                                               |
+| 5   | `core/orientation`                                                           | Giro suave, sin saltos entre -180° y 180°                                                 |
+| 6   | Registro y punteros: láser, pez, ratón, mosca, lagartija                     | Se cambian con el centro y miran hacia donde van                                          |
+| 7   | Modo automático                                                              | Funciona 5 minutos sin salirse ni quedarse quieto más de 3 s                              |
+| 8   | Worker y Durable Object                                                      | Dos clientes en una sala se comunican                                                     |
+| 9   | `remote.html`: panel táctil, selector y modo automático                      | Mueve el punto desde el móvil                                                             |
+| 10  | QR, emparejamiento y reconexión                                              | La tele y el móvil se emparejan y recuperan la conexión si se corta                       |
+| 11  | Despliegue del Worker y mando web                                            | El mando funciona desde un móvil real contra la app ejecutada en el navegador del PC      |
+| 12  | Integración Android TV con Capacitor                                         | APK generado y configurado como aplicación de Android TV                                  |
+| 13  | Verificar teclas reales del mando                                            | Todas las teclas de la tabla llegan a la app; si alguna no, se resuelve en `MainActivity` |
+| 14  | Validación en Chromecast HD                                                  | App a pantalla completa, mando, móvil, punteros y modo automático funcionan correctamente |
+| 15  | Tests de `src/core` (solo cuando el usuario haya validado el comportamiento) | `pnpm test` pasa                                                                          |
+
+**Reglas adicionales:**
+
+- No añadir dependencias fuera de este documento sin preguntar.
+- La lógica de `src/core` no toca el DOM.
+- No escribir ni ejecutar tests durante las tareas 1 a 14. Se hacen al final (tarea 15), cuando el usuario lo pida.
+- Usar las versiones estables actuales y consultar la documentación de Capacitor antes de configurarlo.
 
 ## 9. Reglas para el agente
 
