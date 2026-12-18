@@ -1,7 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { clampToBottomThird, createAutoState, stepAuto, type AutoState } from '../core/auto';
-import { createMovementState, stepMovement, type Vector } from '../core/movement';
+import {
+  createMovementState,
+  DEFAULT_MOVEMENT_CONFIG,
+  stepMovement,
+  type MovementState,
+  type Vector,
+} from '../core/movement';
 import { stepOrientation } from '../core/orientation';
 import { createRoomCode, normalizeRoomCode } from '../core/protocol';
 import { pointers, type Pointer } from '../pointers';
@@ -19,6 +25,10 @@ const PLAY_PAUSE_KEYS = new Set([
   'P',
 ]);
 const LONG_PRESS_MS = 600;
+/** Velocidad del trackpad por píxel de distancia al objetivo. */
+const TARGET_SPEED_FACTOR = 7;
+/** Distancia (px) en la que se considera que el puntero llegó al objetivo. */
+const TARGET_ARRIVAL_DISTANCE = 8;
 
 function readDirection(pressed: ReadonlySet<string>): Vector {
   const x = (pressed.has('ArrowRight') ? 1 : 0) - (pressed.has('ArrowLeft') ? 1 : 0);
@@ -35,6 +45,67 @@ function readDirection(pressed: ReadonlySet<string>): Vector {
 
 function hasDirection(direction: Vector): boolean {
   return direction.x !== 0 || direction.y !== 0;
+}
+
+/**
+ * Acerca el puntero al punto tocado en el trackpad con una velocidad
+ * proporcional a la distancia restante, sin inercia al llegar.
+ */
+function stepTowardsTarget(
+  state: MovementState,
+  target: Vector,
+  dt: number,
+  bounds: { width: number; height: number },
+): MovementState {
+  if (dt <= 0) {
+    return state;
+  }
+
+  const stepDt = Math.min(dt, 0.05);
+  const dx = target.x - state.position.x;
+  const dy = target.y - state.position.y;
+  const distance = Math.hypot(dx, dy);
+
+  if (distance <= TARGET_ARRIVAL_DISTANCE) {
+    return { position: { ...target }, velocity: { x: 0, y: 0 } };
+  }
+
+  const speed = Math.min(DEFAULT_MOVEMENT_CONFIG.maxSpeed, distance * TARGET_SPEED_FACTOR);
+  const nx = dx / distance;
+  const ny = dy / distance;
+
+  let velocityX = nx * speed;
+  let velocityY = ny * speed;
+  let x = state.position.x + velocityX * stepDt;
+  let y = state.position.y + velocityY * stepDt;
+
+  if (distance - speed * stepDt <= TARGET_ARRIVAL_DISTANCE) {
+    x = target.x;
+    y = target.y;
+    velocityX = 0;
+    velocityY = 0;
+  }
+
+  if (x < 0) {
+    x = 0;
+    velocityX = 0;
+  } else if (x > bounds.width) {
+    x = bounds.width;
+    velocityX = 0;
+  }
+
+  if (y < 0) {
+    y = 0;
+    velocityY = 0;
+  } else if (y > bounds.height) {
+    y = bounds.height;
+    velocityY = 0;
+  }
+
+  return {
+    position: { x, y },
+    velocity: { x: velocityX, y: velocityY },
+  };
 }
 
 function drawPointer(
@@ -185,11 +256,20 @@ export function App() {
     const pressed = new Set<string>();
     // Entrada remota recibida por WebSocket (ya normalizada, -1..1).
     let remoteInput: Vector = { x: 0, y: 0 };
+    // Objetivo del modo trackpad (posición en píxeles). null cuando no está activo.
+    let targetPosition: Vector | null = null;
 
     const resize = () => {
       const dpr = window.devicePixelRatio || 1;
       const width = window.innerWidth;
       const height = window.innerHeight;
+
+      if (targetPosition) {
+        targetPosition = {
+          x: Math.min(targetPosition.x, width),
+          y: Math.min(targetPosition.y, height),
+        };
+      }
 
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
@@ -281,10 +361,11 @@ export function App() {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (ARROW_KEYS.has(event.key)) {
         event.preventDefault();
-        // Cualquier entrada manual desactiva el modo automático.
+        // Cualquier entrada manual desactiva el modo automático y el trackpad.
         if (autoEnabled) {
           disableAuto();
         }
+        targetPosition = null;
         pressed.add(event.key);
         return;
       }
@@ -319,6 +400,7 @@ export function App() {
       pressed.clear();
       centerDownAt = null;
       remoteInput = { x: 0, y: 0 };
+      targetPosition = null;
     };
 
     const handleVisibilityChange = () => {
@@ -337,12 +419,14 @@ export function App() {
               setPeerConnected(false);
               // Si se pierde la conexión, evita que el puntero siga "empujado".
               remoteInput = { x: 0, y: 0 };
+              targetPosition = null;
             }
           },
           onPeerChange: (event) => {
             setPeerConnected(event === 'joined');
             if (event === 'left') {
               remoteInput = { x: 0, y: 0 };
+              targetPosition = null;
             }
           },
           onMessage: (message) => {
@@ -351,10 +435,28 @@ export function App() {
                 if (autoEnabled) {
                   disableAuto();
                 }
+                // Un movimiento de joystick cancela el objetivo del trackpad.
+                targetPosition = null;
                 remoteInput = {
                   x: Math.max(-1, Math.min(1, message.dx)),
                   y: Math.max(-1, Math.min(1, message.dy)),
                 };
+                break;
+              case 'target':
+                if (autoEnabled) {
+                  disableAuto();
+                }
+                // El trackpad envía una posición normalizada (0..1) de la pantalla.
+                targetPosition = {
+                  x: message.x * window.innerWidth,
+                  y: message.y * window.innerHeight,
+                };
+                remoteInput = { x: 0, y: 0 };
+                break;
+              case 'targetRelease':
+                // Al levantar el dedo, el puntero se queda donde está (la inercia se apaga).
+                targetPosition = null;
+                remoteInput = { x: 0, y: 0 };
                 break;
               case 'pointer':
                 if (autoEnabled) {
@@ -369,6 +471,7 @@ export function App() {
                   disableAuto();
                 }
                 remoteInput = { x: 0, y: 0 };
+                targetPosition = null;
                 break;
             }
           },
@@ -384,10 +487,12 @@ export function App() {
       lastTime = time;
 
       const keyboardInput = readDirection(pressed);
+      const keyboardActive = hasDirection(keyboardInput);
+      const targetActive = targetPosition !== null && !keyboardActive;
       // El mando físico tiene prioridad sobre el móvil si se usan a la vez.
-      const manualInput = hasDirection(keyboardInput) ? keyboardInput : remoteInput;
+      const manualInput = keyboardActive ? keyboardInput : remoteInput;
 
-      if (autoEnabled && hasDirection(manualInput)) {
+      if (autoEnabled && (keyboardActive || targetActive || hasDirection(manualInput))) {
         // Cualquier entrada manual desactiva el modo automático.
         disableAuto();
       }
@@ -402,7 +507,11 @@ export function App() {
         input = result.input;
       }
 
-      movement = stepMovement(movement, input, dt, { width, height });
+      const bounds = { width, height };
+      movement =
+        targetActive && targetPosition
+          ? stepTowardsTarget(movement, targetPosition, dt, bounds)
+          : stepMovement(movement, input, dt, bounds);
 
       // Seguridad extra: el modo automático nunca sale del tercio inferior.
       if (autoEnabled) {

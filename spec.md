@@ -46,7 +46,9 @@ interface Pointer {
 type RemoteMessage =
   | { type: 'move'; dx: number; dy: number } // fracción del ancho de pantalla
   | { type: 'pointer'; id: string }
-  | { type: 'auto'; enabled: boolean };
+  | { type: 'auto'; enabled: boolean }
+  | { type: 'target'; x: number; y: number } // posición normalizada en la pantalla (0..1)
+  | { type: 'targetRelease' };
 ```
 
 ## 6. Comportamiento
@@ -71,6 +73,13 @@ type RemoteMessage =
 | Centro (pulsación larga) | Activar o desactivar modo automático       |
 | Play/Pausa               | Mostrar u ocultar código de emparejamiento |
 | Atrás                    | Salir                                      |
+
+**Móvil: joystick y trackpad**
+
+- Joystick (por defecto): toca y arrastra para indicar dirección y velocidad, como hasta ahora.
+- Trackpad: el panel representa la pantalla completa de la tele; al tocar un punto se envía su posición normalizada y el puntero se desplaza suavemente hasta allí. Al levantar el dedo se queda en el último punto.
+- El modo se cambia manualmente en el móvil (en vertical con el selector y en horizontal con el botón superior).
+- En horizontal, el móvil muestra solo el control (joystick o trackpad) a pantalla completa.
 
 **Modo automático:** alterna paradas, acelerones, cambios de rumbo y escondites breves por un borde. Cualquier entrada manual lo desactiva.
 

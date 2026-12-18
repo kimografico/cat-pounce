@@ -2,7 +2,9 @@
 export type RemoteMessage =
   | { type: 'move'; dx: number; dy: number }
   | { type: 'pointer'; id: string }
-  | { type: 'auto'; enabled: boolean };
+  | { type: 'auto'; enabled: boolean }
+  | { type: 'target'; x: number; y: number }
+  | { type: 'targetRelease' };
 
 export type RemoteMessageType = RemoteMessage['type'];
 
@@ -59,6 +61,18 @@ export function isRemoteMessage(value: unknown): value is RemoteMessage {
       );
     case 'auto':
       return typeof value.enabled === 'boolean' && Object.keys(value).length === 2;
+    case 'target':
+      return (
+        isFiniteNumber(value.x) &&
+        isFiniteNumber(value.y) &&
+        value.x >= 0 &&
+        value.x <= 1 &&
+        value.y >= 0 &&
+        value.y <= 1 &&
+        Object.keys(value).length === 3
+      );
+    case 'targetRelease':
+      return Object.keys(value).length === 1;
     default:
       return false;
   }
