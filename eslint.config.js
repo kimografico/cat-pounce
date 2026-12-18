@@ -6,7 +6,7 @@ import globals from 'globals';
 import tseslint from 'typescript-eslint';
 
 export default defineConfig([
-  globalIgnores(['dist', 'android', 'coverage', '.wrangler', 'node_modules']),
+  globalIgnores(['dist', 'coverage', '.wrangler', 'node_modules']),
 
   {
     files: ['**/*.{ts,tsx}'],

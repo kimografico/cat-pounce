@@ -18,5 +18,3 @@ docs/tokens.md
 Thumbs.db
 *.log
 .idea
-
-# android/ lo genera Capacitor y trae su propio .gitignore para sus archivos de compilación.

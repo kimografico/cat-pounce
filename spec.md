@@ -2,22 +2,21 @@
 
 ## 1. Objetivo
 
-App para Chromecast HD con Google TV (Android 14), proyectada, que muestra un puntero sobre fondo negro para que una gata lo persiga. Se controla con el mando o con un móvil Android.
+Webapp que muestra un puntero sobre fondo negro para que una gata lo persiga. Se controla con el teclado/mando desde el navegador o con un móvil (mando web).
 
 ## 2. Alcance
 
-**v1:** fondo negro, biblioteca de punteros, orientación según el movimiento, control por mando, control desde el móvil y modo automático.
+**v1:** fondo negro, biblioteca de punteros, orientación según el movimiento, control por teclado, control desde el móvil y modo automático.
 
-**Fuera de v1:** sonidos, subida de punteros propios, cuentas, estadísticas y publicación en Play Store.
+**Fuera de v1:** sonidos, subida de punteros propios, cuentas, estadísticas y empaquetado nativo.
 
 ## 3. Stack
 
 - Node 24, pnpm, React, TypeScript (strict) y Vite
 - Tailwind CSS (solo para el panel del móvil; el canvas de la tele no lo usa)
 - Canvas 2D para el puntero (sin librerías de animación)
-- Capacitor (Android) para la app de la tele
 - Cloudflare Workers y Durable Objects para el relay WebSocket
-- Vitest para la lógica pura (los tests se escriben al final, ver tarea 13)
+- Vitest para la lógica pura (los tests se escriben al final, ver tarea 12)
 
 ## 4. Estructura
 
@@ -29,7 +28,6 @@ src/remote/         # panel táctil
 src/pointers/       # un archivo por puntero + registro
 src/core/           # movimiento, orientación, protocolo (sin DOM)
 worker/             # relay WebSocket
-android/            # generado por Capacitor
 ```
 
 ## 5. Contratos
@@ -91,13 +89,7 @@ type RemoteMessage =
 - El móvil envía como máximo un `move` por frame y reconecta si se corta.
 - Sin conexión, el mando sigue funcionando.
 
-## 7. Android TV
-
-- `intent-filter` con `LEANBACK_LAUNCHER` y `android:banner` (320×180).
-- `android.software.leanback` y `android.hardware.touchscreen` con `required="false"`.
-- Orientación horizontal, pantalla completa y pantalla siempre encendida.
-
-## 8. Tareas
+## 7. Tareas
 
 Hacer en orden, una por sesión, con commit al terminar cada una.
 
@@ -114,21 +106,16 @@ Hacer en orden, una por sesión, con commit al terminar cada una.
 | 9   | `remote.html`: panel táctil, selector y modo automático                      | Mueve el punto desde el móvil                                                             |
 | 10  | QR, emparejamiento y reconexión                                              | La tele y el móvil se emparejan y recuperan la conexión si se corta                       |
 | 11  | Despliegue del Worker y mando web                                            | El mando funciona desde un móvil real contra la app ejecutada en el navegador del PC      |
-| 12  | Integración Android TV con Capacitor                                         | APK generado y configurado como aplicación de Android TV                                  |
-| 13  | Verificar teclas reales del mando                                            | Todas las teclas de la tabla llegan a la app; si alguna no, se resuelve en `MainActivity` |
-| 14  | Validación en Chromecast HD                                                  | App a pantalla completa, mando, móvil, punteros y modo automático funcionan correctamente |
-| 15  | Tests de `src/core` (solo cuando el usuario haya validado el comportamiento) | `pnpm test` pasa                                                                          |
+| 12  | Tests de `src/core` (solo cuando el usuario haya validado el comportamiento) | `pnpm test` pasa                                                                          |
 
 **Reglas adicionales:**
 
 - No añadir dependencias fuera de este documento sin preguntar.
 - La lógica de `src/core` no toca el DOM.
-- No escribir ni ejecutar tests durante las tareas 1 a 14. Se hacen al final (tarea 15), cuando el usuario lo pida.
-- Usar las versiones estables actuales y consultar la documentación de Capacitor antes de configurarlo.
+- No escribir ni ejecutar tests durante las tareas 1 a 11. Se hacen al final (tarea 12), cuando el usuario lo pida.
 
-## 9. Reglas para el agente
+## 8. Reglas para el agente
 
 - No añadir dependencias fuera de este documento sin preguntar.
 - La lógica de `src/core` no toca el DOM.
-- No escribas ni ejecutes tests durante las tareas 1 a 12. Se hacen al final (tarea 13), cuando el usuario lo pida.
-- Usar las versiones estables actuales y consultar la documentación de Capacitor antes de configurarlo.
+- No escribas ni ejecutes tests durante las tareas 1 a 11. Se hacen al final (tarea 12), cuando el usuario lo pida.

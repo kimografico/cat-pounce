@@ -1,6 +1,5 @@
 node_modules
 dist
-android
 coverage
 .wrangler
 pnpm-lock.yaml

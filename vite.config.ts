@@ -8,7 +8,7 @@ const root = import.meta.dirname;
 const remote = resolve(root, 'remote.html');
 
 export default defineConfig({
-  // Rutas relativas: la app de la tele se sirve desde dentro del APK.
+  // Rutas relativas para que el build funcione servido desde subrutas.
   base: './',
   plugins: [react(), tailwindcss()],
   build: {

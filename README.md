@@ -1,6 +1,6 @@
 # Cat Pounce
 
-App para Chromecast HD con Google TV: muestra un puntero sobre fondo negro para que una gata lo persiga. Se controla con el mando o con el móvil.
+Webapp que muestra un puntero sobre fondo negro para que una gata lo persiga. Se controla con el teclado desde el navegador o con el móvil (mando web).
 
 ## Desarrollo
 

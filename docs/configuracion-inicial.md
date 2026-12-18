@@ -13,7 +13,7 @@ Qué es cada archivo de la raíz, qué contiene y cuándo tendrás que tocarlo. 
 
 ### `package.json`
 
-Define el nombre (`cat-pounce`), las dependencias y los scripts. Fija pnpm con `packageManager` y exige Node 24 o superior con `engines`, porque la CLI de Capacitor 9 lo necesita.
+Define el nombre (`cat-pounce`), las dependencias y los scripts. Fija pnpm con `packageManager` y exige Node 24 o superior con `engines`.
 
 | Script                              | Qué hace                                                         |
 | ----------------------------------- | ---------------------------------------------------------------- |
@@ -23,11 +23,9 @@ Define el nombre (`cat-pounce`), las dependencias y los scripts. Fija pnpm con `
 | `pnpm lint` / `lint:fix`            | Pasa ESLint, sin o con arreglos automáticos.                     |
 | `pnpm format` / `format:check`      | Formatea con Prettier o solo comprueba.                          |
 | `pnpm test` / `test:watch`          | Vitest, una vez o en modo vigilancia.                            |
-| `pnpm cap:sync`                     | Compila y copia `dist/` al proyecto Android.                     |
-| `pnpm cap:open`                     | Abre `android/` en Android Studio.                               |
 | `pnpm worker:dev` / `worker:deploy` | Arranca o despliega el relay (`worker/`, tarea 10).              |
 
-Dependencias de la app: React, Capacitor (`core`, `android`, `app` para el botón Atrás del mando) y `qrcode` para el código QR de emparejamiento.
+Dependencias de la app: React y `qrcode` para el código QR de emparejamiento.
 
 Dependencias de desarrollo: Vite y su plugin de React, TypeScript, Tailwind, Vitest, ESLint (con `typescript-eslint` y `react-hooks`), Prettier (con el plugin de Tailwind) y Wrangler.
 
@@ -102,11 +100,7 @@ TypeScript estricto para `src/` y los archivos de configuración. Incluye `noUnc
 
 ### `vite.config.ts`
 
-Plugins de React y Tailwind, rutas relativas (`base: './'`, necesario dentro del APK) y la configuración de Vitest. Compila `index.html` (la tele) y, cuando exista, `remote.html` (el móvil).
-
-### `capacitor.config.ts`
-
-Identificador de la app (`com.kimografico.catpounce`), nombre ("Cat Pounce"), carpeta compilada (`dist`) y fondo negro. Cámbialo antes de `cap add android` si quieres otro identificador, porque después cuesta más.
+Plugins de React y Tailwind, rutas relativas (`base: './'`) y la configuración de Vitest. Compila `index.html` (la tele) y `remote.html` (el móvil).
 
 ### `src/index.css`
 
@@ -114,7 +108,7 @@ Solo importa Tailwind. Es el punto de partida de los estilos y lo necesita el pl
 
 ### `.gitignore`
 
-Deja fuera de git dependencias, `dist`, `.env` (pero no `.env.example`), `.wrangler` y archivos del sistema. La carpeta `android/` trae su propio `.gitignore`.
+Deja fuera de git dependencias, `dist`, `.env` (pero no `.env.example`), `.wrangler` y archivos del sistema.
 
 ## Agentes
 
