@@ -1,0 +1,20 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "cat-pounce-relay",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-04-27",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CAT_ROOM",
+        "class_name": "CatRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["CatRoom"]
+    }
+  ]
+}
