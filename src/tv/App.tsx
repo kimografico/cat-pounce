@@ -1,8 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { clampToBottomThird, createAutoState, stepAuto, type AutoState } from '../core/auto';
 import { createMovementState, stepMovement, type Vector } from '../core/movement';
 import { stepOrientation } from '../core/orientation';
+import { normalizeRoomCode } from '../core/protocol';
 import { pointers, type Pointer } from '../pointers';
+import { createTvRelayConnection, type TvConnectionStatus } from './relay';
 
 const CENTER_KEYS = new Set(['Enter', ' ']);
 const ARROW_KEYS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
@@ -42,8 +44,31 @@ function drawPointer(
   context.restore();
 }
 
+function roomFromLocation(): string {
+  const params = new URLSearchParams(window.location.search);
+  return normalizeRoomCode(params.get('room') ?? '');
+}
+
+function connectionLabel(status: TvConnectionStatus): string {
+  switch (status) {
+    case 'idle':
+      return 'sin sala';
+    case 'connecting':
+      return 'conectando...';
+    case 'connected':
+      return 'conectado';
+    case 'reconnecting':
+      return 'reconectando...';
+    case 'error':
+      return 'error';
+  }
+}
+
 export function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [room] = useState(roomFromLocation);
+  const [connectionStatus, setConnectionStatus] = useState<TvConnectionStatus>(room ? 'connecting' : 'idle');
+  const [peerConnected, setPeerConnected] = useState(false);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -61,6 +86,8 @@ export function App() {
     let autoEnabled = false;
     let autoState: AutoState | null = null;
     const pressed = new Set<string>();
+    // Entrada remota recibida por WebSocket (ya normalizada, -1..1).
+    let remoteInput: Vector = { x: 0, y: 0 };
 
     const resize = () => {
       const dpr = window.devicePixelRatio || 1;
@@ -117,6 +144,17 @@ export function App() {
       }
     };
 
+    const selectNextPointer = () => {
+      pointerIndex = (pointerIndex + 1) % pointers.length;
+    };
+
+    const selectPointerById = (id: string) => {
+      const index = pointers.findIndex((pointer) => pointer.id === id);
+      if (index >= 0) {
+        pointerIndex = index;
+      }
+    };
+
     const releaseCenter = (event: KeyboardEvent) => {
       if (centerDownAt === null) return;
       event.preventDefault();
@@ -135,7 +173,7 @@ export function App() {
       }
 
       // Pulsación corta: siguiente puntero.
-      pointerIndex = (pointerIndex + 1) % pointers.length;
+      selectNextPointer();
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -170,6 +208,7 @@ export function App() {
     const handleBlur = () => {
       pressed.clear();
       centerDownAt = null;
+      remoteInput = { x: 0, y: 0 };
     };
 
     const handleVisibilityChange = () => {
@@ -179,13 +218,65 @@ export function App() {
       }
     };
 
+    const relay = room
+      ? createTvRelayConnection({
+          room,
+          onStatusChange: (status) => {
+            setConnectionStatus(status);
+            if (status !== 'connected') {
+              setPeerConnected(false);
+              // Si se pierde la conexión, evita que el puntero siga "empujado".
+              remoteInput = { x: 0, y: 0 };
+            }
+          },
+          onPeerChange: (event) => {
+            setPeerConnected(event === 'joined');
+            if (event === 'left') {
+              remoteInput = { x: 0, y: 0 };
+            }
+          },
+          onMessage: (message) => {
+            switch (message.type) {
+              case 'move':
+                if (autoEnabled) {
+                  disableAuto();
+                }
+                remoteInput = {
+                  x: Math.max(-1, Math.min(1, message.dx)),
+                  y: Math.max(-1, Math.min(1, message.dy)),
+                };
+                break;
+              case 'pointer':
+                if (autoEnabled) {
+                  disableAuto();
+                }
+                selectPointerById(message.id);
+                break;
+              case 'auto':
+                if (message.enabled) {
+                  enableAuto();
+                } else {
+                  disableAuto();
+                }
+                remoteInput = { x: 0, y: 0 };
+                break;
+            }
+          },
+        })
+      : null;
+
+    relay?.connect();
+
     const draw = (time: number) => {
       const width = window.innerWidth;
       const height = window.innerHeight;
       const dt = lastTime === null ? 0 : (time - lastTime) / 1000;
       lastTime = time;
 
-      const manualInput = readDirection(pressed);
+      const keyboardInput = readDirection(pressed);
+      // El mando físico tiene prioridad sobre el móvil si se usan a la vez.
+      const manualInput = hasDirection(keyboardInput) ? keyboardInput : remoteInput;
+
       if (autoEnabled && hasDirection(manualInput)) {
         // Cualquier entrada manual desactiva el modo automático.
         disableAuto();
@@ -236,6 +327,7 @@ export function App() {
     document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
+      relay?.close();
       window.removeEventListener('resize', resize);
       window.removeEventListener('keydown', handleKeyDown);
       window.removeEventListener('keyup', handleKeyUp);
@@ -243,7 +335,18 @@ export function App() {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       window.cancelAnimationFrame(frameId);
     };
-  }, []);
+  }, [room]);
 
-  return <canvas ref={canvasRef} className="block h-full w-full bg-black" />;
+  return (
+    <div className="relative h-full w-full bg-black">
+      <canvas ref={canvasRef} className="block h-full w-full bg-black" />
+      {room ? (
+        <div className="pointer-events-none absolute top-4 left-4 rounded-lg bg-black/55 px-3 py-2 font-mono text-xs text-white/80">
+          <div>Sala: {room}</div>
+          <div>Relay: {connectionLabel(connectionStatus)}</div>
+          <div>Móvil: {peerConnected ? 'conectado' : 'esperando'}</div>
+        </div>
+      ) : null}
+    </div>
+  );
 }
