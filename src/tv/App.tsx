@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { clampToBottomThird, createAutoState, stepAuto, type AutoState } from '../core/auto';
 import {
   createMovementState,
+  DEFAULT_EDGE_PADDING,
   DEFAULT_MOVEMENT_CONFIG,
   stepMovement,
   type MovementState,
@@ -29,6 +30,31 @@ const LONG_PRESS_MS = 600;
 const TARGET_SPEED_FACTOR = 7;
 /** Distancia (px) en la que se considera que el puntero llegó al objetivo. */
 const TARGET_ARRIVAL_DISTANCE = 8;
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value));
+}
+
+function resolveEdgePadding(bounds: { width: number; height: number }, edgePadding: number): number {
+  const maxPadding = Math.min(bounds.width, bounds.height) / 2;
+  return clamp(edgePadding, 0, Math.max(0, maxPadding));
+}
+
+function clampToBounds(
+  position: Vector,
+  bounds: { width: number; height: number },
+  edgePadding = DEFAULT_EDGE_PADDING,
+): Vector {
+  const padding = resolveEdgePadding(bounds, edgePadding);
+  const minX = padding;
+  const maxX = Math.max(padding, bounds.width - padding);
+  const minY = padding;
+  const maxY = Math.max(padding, bounds.height - padding);
+  return {
+    x: clamp(position.x, minX, maxX),
+    y: clamp(position.y, minY, maxY),
+  };
+}
 
 function readDirection(pressed: ReadonlySet<string>): Vector {
   const x = (pressed.has('ArrowRight') ? 1 : 0) - (pressed.has('ArrowLeft') ? 1 : 0);
@@ -62,12 +88,13 @@ function stepTowardsTarget(
   }
 
   const stepDt = Math.min(dt, 0.05);
-  const dx = target.x - state.position.x;
-  const dy = target.y - state.position.y;
+  const clampedTarget = clampToBounds(target, bounds);
+  const dx = clampedTarget.x - state.position.x;
+  const dy = clampedTarget.y - state.position.y;
   const distance = Math.hypot(dx, dy);
 
   if (distance <= TARGET_ARRIVAL_DISTANCE) {
-    return { position: { ...target }, velocity: { x: 0, y: 0 } };
+    return { position: clampedTarget, velocity: { x: 0, y: 0 } };
   }
 
   const speed = Math.min(DEFAULT_MOVEMENT_CONFIG.maxSpeed, distance * TARGET_SPEED_FACTOR);
@@ -80,30 +107,22 @@ function stepTowardsTarget(
   let y = state.position.y + velocityY * stepDt;
 
   if (distance - speed * stepDt <= TARGET_ARRIVAL_DISTANCE) {
-    x = target.x;
-    y = target.y;
+    x = clampedTarget.x;
+    y = clampedTarget.y;
     velocityX = 0;
     velocityY = 0;
   }
 
-  if (x < 0) {
-    x = 0;
-    velocityX = 0;
-  } else if (x > bounds.width) {
-    x = bounds.width;
+  const clampedPosition = clampToBounds({ x, y }, bounds);
+  if (clampedPosition.x !== x) {
     velocityX = 0;
   }
-
-  if (y < 0) {
-    y = 0;
-    velocityY = 0;
-  } else if (y > bounds.height) {
-    y = bounds.height;
+  if (clampedPosition.y !== y) {
     velocityY = 0;
   }
 
   return {
-    position: { x, y },
+    position: clampedPosition,
     velocity: { x: velocityX, y: velocityY },
   };
 }
@@ -265,10 +284,7 @@ export function App() {
       const height = window.innerHeight;
 
       if (targetPosition) {
-        targetPosition = {
-          x: Math.min(targetPosition.x, width),
-          y: Math.min(targetPosition.y, height),
-        };
+        targetPosition = clampToBounds(targetPosition, { width, height });
       }
 
       canvas.width = Math.floor(width * dpr);
@@ -282,10 +298,7 @@ export function App() {
       // Mantiene el punto dentro si la ventana se hace más pequeña.
       movement = {
         ...movement,
-        position: {
-          x: Math.min(movement.position.x, width),
-          y: Math.min(movement.position.y, height),
-        },
+        position: clampToBounds(movement.position, { width, height }),
       };
 
       if (autoEnabled) {
@@ -447,10 +460,13 @@ export function App() {
                   disableAuto();
                 }
                 // El trackpad envía una posición normalizada (0..1) de la pantalla.
-                targetPosition = {
-                  x: message.x * window.innerWidth,
-                  y: message.y * window.innerHeight,
-                };
+                targetPosition = clampToBounds(
+                  {
+                    x: message.x * window.innerWidth,
+                    y: message.y * window.innerHeight,
+                  },
+                  { width: window.innerWidth, height: window.innerHeight },
+                );
                 remoteInput = { x: 0, y: 0 };
                 break;
               case 'targetRelease':
@@ -515,12 +531,15 @@ export function App() {
 
       // Seguridad extra: el modo automático nunca sale del tercio inferior.
       if (autoEnabled) {
-        const minY = height * (2 / 3);
-        if (movement.position.y < minY) {
+        const clamped = clampToBottomThird(movement.position, { width, height });
+        if (clamped.x !== movement.position.x || clamped.y !== movement.position.y) {
           movement = {
             ...movement,
-            position: { ...movement.position, y: minY },
-            velocity: { ...movement.velocity, y: Math.max(0, movement.velocity.y) },
+            position: clamped,
+            velocity: {
+              x: clamped.x !== movement.position.x ? 0 : movement.velocity.x,
+              y: clamped.y !== movement.position.y ? Math.max(0, movement.velocity.y) : movement.velocity.y,
+            },
           };
         }
       }

@@ -1,4 +1,4 @@
-import type { Vector } from './movement';
+import { DEFAULT_EDGE_PADDING, type Vector } from './movement';
 
 export interface AutoBounds {
   width: number;
@@ -107,9 +107,15 @@ export function createAutoState(bounds: AutoBounds, random: () => number = Math.
  * Útil al activar el modo automático si el puntero estaba más arriba.
  */
 export function clampToBottomThird(position: Vector, bounds: AutoBounds): Vector {
+  const padding = Math.min(DEFAULT_EDGE_PADDING, Math.min(bounds.width, bounds.height) / 2);
+  const minX = padding;
+  const maxX = Math.max(minX, bounds.width - padding);
+  const minY = Math.max(autoMinY(bounds), padding);
+  const maxY = Math.max(minY, bounds.height - padding);
+
   return {
-    x: clamp(position.x, 0, Math.max(0, bounds.width)),
-    y: clamp(position.y, autoMinY(bounds), Math.max(0, bounds.height)),
+    x: clamp(position.x, minX, maxX),
+    y: clamp(position.y, minY, maxY),
   };
 }
 

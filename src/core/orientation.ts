@@ -9,7 +9,9 @@ export interface OrientationConfig {
 
 /** Configuración por defecto: gira rápido pero con suavizado visible. */
 export const DEFAULT_ORIENTATION_CONFIG: OrientationConfig = {
-  minSpeed: 20,
+  // Umbral bajo: evita jitter en reposo (velocidad queda en 0 exacto por fricción),
+  // pero permite actualizar la dirección en giros cerrados y cambios bruscos.
+  minSpeed: 1,
   turnSpeed: Math.PI * 4,
 };
 
