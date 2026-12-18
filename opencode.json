@@ -11,7 +11,7 @@
       "pnpm exec tsc --noEmit": "allow",
       "pnpm lint*": "deny",
       "pnpm format*": "deny",
-      "pnpm test*": "deny",
+      "pnpm test*": "allow",
       "pnpm exec eslint*": "deny",
       "pnpm exec prettier*": "deny",
       "pnpm exec vitest*": "deny",
