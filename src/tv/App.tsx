@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { clampToBottomThird, createAutoState, stepAuto, type AutoState } from '../core/auto';
 import { createMovementState, stepMovement, type Vector } from '../core/movement';
 import { stepOrientation } from '../core/orientation';
 import { pointers, type Pointer } from '../pointers';
@@ -18,6 +19,10 @@ function readDirection(pressed: ReadonlySet<string>): Vector {
 
   // Normaliza para que la diagonal no sea más rápida.
   return { x: x / length, y: y / length };
+}
+
+function hasDirection(direction: Vector): boolean {
+  return direction.x !== 0 || direction.y !== 0;
 }
 
 function drawPointer(
@@ -53,6 +58,8 @@ export function App() {
     let angle = 0;
     let pointerIndex = 0;
     let centerDownAt: number | null = null;
+    let autoEnabled = false;
+    let autoState: AutoState | null = null;
     const pressed = new Set<string>();
 
     const resize = () => {
@@ -76,6 +83,38 @@ export function App() {
           y: Math.min(movement.position.y, height),
         },
       };
+
+      if (autoEnabled) {
+        movement = {
+          ...movement,
+          position: clampToBottomThird(movement.position, { width, height }),
+        };
+      }
+    };
+
+    const disableAuto = () => {
+      autoEnabled = false;
+      autoState = null;
+    };
+
+    const enableAuto = () => {
+      const bounds = { width: window.innerWidth, height: window.innerHeight };
+      autoEnabled = true;
+      // Arranca en el tercio inferior para cumplir la restricción del modo automático.
+      movement = {
+        ...movement,
+        position: clampToBottomThird(movement.position, bounds),
+        velocity: { x: 0, y: 0 },
+      };
+      autoState = createAutoState(bounds);
+    };
+
+    const toggleAuto = () => {
+      if (autoEnabled) {
+        disableAuto();
+      } else {
+        enableAuto();
+      }
     };
 
     const releaseCenter = (event: KeyboardEvent) => {
@@ -85,21 +124,32 @@ export function App() {
       const heldFor = event.timeStamp - centerDownAt;
       centerDownAt = null;
 
-      if (heldFor < LONG_PRESS_MS) {
-        // Pulsación corta: siguiente puntero.
-        pointerIndex = (pointerIndex + 1) % pointers.length;
+      if (heldFor >= LONG_PRESS_MS) {
+        toggleAuto();
+        return;
       }
-      // La pulsación larga se usará en la tarea 7 (modo automático).
+
+      // Cualquier entrada manual desactiva el modo automático.
+      if (autoEnabled) {
+        disableAuto();
+      }
+
+      // Pulsación corta: siguiente puntero.
+      pointerIndex = (pointerIndex + 1) % pointers.length;
     };
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (ARROW_KEYS.has(event.key)) {
         event.preventDefault();
+        // Cualquier entrada manual desactiva el modo automático.
+        if (autoEnabled) {
+          disableAuto();
+        }
         pressed.add(event.key);
         return;
       }
 
-      if (CENTER_KEYS.has(event.key) && centerDownAt === null) {
+      if (CENTER_KEYS.has(event.key) && !event.repeat && centerDownAt === null) {
         event.preventDefault();
         centerDownAt = event.timeStamp;
       }
@@ -135,7 +185,36 @@ export function App() {
       const dt = lastTime === null ? 0 : (time - lastTime) / 1000;
       lastTime = time;
 
-      movement = stepMovement(movement, readDirection(pressed), dt, { width, height });
+      const manualInput = readDirection(pressed);
+      if (autoEnabled && hasDirection(manualInput)) {
+        // Cualquier entrada manual desactiva el modo automático.
+        disableAuto();
+      }
+
+      let input = manualInput;
+
+      if (autoEnabled) {
+        const bounds = { width, height };
+        const baseState = autoState ?? createAutoState(bounds);
+        const result = stepAuto(baseState, movement.position, dt, bounds);
+        autoState = result.state;
+        input = result.input;
+      }
+
+      movement = stepMovement(movement, input, dt, { width, height });
+
+      // Seguridad extra: el modo automático nunca sale del tercio inferior.
+      if (autoEnabled) {
+        const minY = height * (2 / 3);
+        if (movement.position.y < minY) {
+          movement = {
+            ...movement,
+            position: { ...movement.position, y: minY },
+            velocity: { ...movement.velocity, y: Math.max(0, movement.velocity.y) },
+          };
+        }
+      }
+
       angle = stepOrientation(angle, movement.velocity, dt);
       const speed = Math.hypot(movement.velocity.x, movement.velocity.y);
 
