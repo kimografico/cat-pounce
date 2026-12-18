@@ -1,0 +1,21 @@
+# Dependencias y compilación
+node_modules
+dist
+coverage
+
+# Entorno local y secretos
+.env
+.env.*
+!.env.example
+.dev.vars
+
+# Cloudflare Workers
+.wrangler
+
+# Sistema y editor
+.DS_Store
+Thumbs.db
+*.log
+.idea
+
+# android/ lo genera Capacitor y trae su propio .gitignore para sus archivos de compilación.

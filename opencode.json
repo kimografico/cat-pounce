@@ -1,0 +1,29 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "permission": {
+    "bash": {
+      "*": "ask",
+      "git status*": "allow",
+      "git diff*": "allow",
+      "git log*": "allow",
+      "git push*": "deny",
+      "pnpm typecheck": "allow",
+      "pnpm exec tsc --noEmit": "allow",
+      "pnpm lint*": "deny",
+      "pnpm format*": "deny",
+      "pnpm test*": "deny",
+      "pnpm exec eslint*": "deny",
+      "pnpm exec prettier*": "deny",
+      "pnpm exec vitest*": "deny",
+      "npx eslint*": "deny",
+      "npx prettier*": "deny",
+      "npx vitest*": "deny"
+    },
+    "read": {
+      "*": "allow",
+      "*.env": "deny",
+      "*.env.*": "deny",
+      "*.env.example": "allow"
+    }
+  }
+}
