@@ -115,103 +115,74 @@ export function App() {
   };
 
   return (
-    <div className="min-h-full bg-zinc-950 text-zinc-100">
-      <div className="mx-auto flex min-h-full w-full max-w-md flex-col gap-4 px-4 py-5">
-        <header className="flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs tracking-[0.25em] text-zinc-400 uppercase">Cat Pounce</p>
-            <h1 className="text-2xl font-semibold">Mando</h1>
-          </div>
-          <div className="rounded-full bg-zinc-900 px-3 py-1 text-sm text-zinc-300">
-            {room || 'SIN SALA'}
-          </div>
-        </header>
+    <div className="min-h-dvh overflow-y-auto bg-zinc-950 text-zinc-100">
+      <div className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-4 px-4 py-5">
+        <div className="flex items-center gap-2">
+          <input
+            id="room-code"
+            value={roomInput}
+            onChange={(event) => setRoomInput(normalizeRoomCode(event.target.value))}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') connectToRoom();
+            }}
+            inputMode="text"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            maxLength={6}
+            placeholder="CÓDIGO"
+            aria-label="Código de la tele"
+            className="min-w-0 flex-1 rounded-xl bg-zinc-900 px-4 py-3 text-lg tracking-[0.25em] text-white ring-1 ring-white/10 outline-none placeholder:tracking-normal placeholder:text-zinc-600 focus:ring-2 focus:ring-emerald-400"
+          />
+          <button
+            type="button"
+            onClick={connectToRoom}
+            className="rounded-xl bg-emerald-400 px-4 py-3 font-medium text-zinc-950 active:scale-[0.98]"
+          >
+            Conectar
+          </button>
+        </div>
 
-        <section className="rounded-2xl bg-zinc-900/80 p-4 ring-1 ring-white/10">
-          <label className="block text-sm text-zinc-300" htmlFor="room-code">
-            Código de la tele
-          </label>
-          <div className="mt-2 flex gap-2">
-            <input
-              id="room-code"
-              value={roomInput}
-              onChange={(event) => setRoomInput(normalizeRoomCode(event.target.value))}
-              onKeyDown={(event) => {
-                if (event.key === 'Enter') connectToRoom();
-              }}
-              inputMode="text"
-              autoCapitalize="characters"
-              autoCorrect="off"
-              spellCheck={false}
-              maxLength={6}
-              placeholder="ABC123"
-              className="min-w-0 flex-1 rounded-xl bg-zinc-950 px-4 py-3 text-lg tracking-[0.25em] text-white ring-1 ring-white/10 outline-none placeholder:tracking-normal placeholder:text-zinc-600 focus:ring-2 focus:ring-emerald-400"
-            />
-            <button
-              type="button"
-              onClick={connectToRoom}
-              className="rounded-xl bg-emerald-400 px-4 py-3 font-medium text-zinc-950 active:scale-[0.98]"
-            >
-              Conectar
-            </button>
-          </div>
-          <div className="mt-3 flex items-center gap-2 text-sm text-zinc-300" aria-live="polite">
-            <span className={`h-2.5 w-2.5 rounded-full ${statusColor(status)}`} />
-            <span>{statusDetail ?? statusLabel(status)}</span>
-          </div>
-        </section>
+        <div className="flex items-center gap-2 text-sm text-zinc-300" aria-live="polite">
+          <span className={`h-2.5 w-2.5 rounded-full ${statusColor(status)}`} />
+          <span>{statusDetail ?? statusLabel(status)}</span>
+        </div>
 
-        <section className="rounded-2xl bg-zinc-900/80 p-4 ring-1 ring-white/10">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-sm font-medium text-zinc-200">Panel táctil</h2>
-            <span className="text-xs text-zinc-400">Arrastra para mover</span>
-          </div>
-          <TouchPad onMove={handleMove} disabled={!room} />
-          <p className="mt-3 text-xs text-zinc-400">
-            El movimiento se envía a la tele mientras mantienes el dedo sobre el panel.
-          </p>
-        </section>
+        <TouchPad onMove={handleMove} disabled={!room} />
 
-        <section className="rounded-2xl bg-zinc-900/80 p-4 ring-1 ring-white/10">
-          <div className="mb-3 flex items-center justify-between gap-3">
-            <h2 className="text-sm font-medium text-zinc-200">Puntero</h2>
-            <button
-              type="button"
-              onClick={toggleAuto}
-              className={`rounded-full px-3 py-2 text-sm font-medium transition ${
-                autoEnabled
-                  ? 'bg-amber-300 text-zinc-950'
-                  : 'bg-zinc-800 text-zinc-200 ring-1 ring-white/10'
-              }`}
-              aria-pressed={autoEnabled}
-            >
-              {autoEnabled ? 'Auto: activo' : 'Auto: apagado'}
-            </button>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {pointers.map((pointer) => {
-              const selected = pointer.id === selectedPointer;
-              return (
-                <button
-                  key={pointer.id}
-                  type="button"
-                  onClick={() => sendPointer(pointer.id)}
-                  className={`rounded-xl px-3 py-3 text-left text-sm font-medium transition ${
-                    selected
-                      ? 'bg-white text-zinc-950'
-                      : 'bg-zinc-800 text-zinc-200 ring-1 ring-white/10 active:bg-zinc-700'
-                  }`}
-                  aria-pressed={selected}
-                >
-                  {pointer.name}
-                </button>
-              );
-            })}
-          </div>
-          <p className="mt-3 text-xs text-zinc-400">
-            Al tocar el panel o elegir un puntero, el modo automático se desactiva.
-          </p>
-        </section>
+        <div className="grid grid-cols-3 gap-2">
+          {pointers.map((pointer) => {
+            const selected = pointer.id === selectedPointer;
+            return (
+              <button
+                key={pointer.id}
+                type="button"
+                onClick={() => sendPointer(pointer.id)}
+                className={`rounded-xl px-2 py-3 text-center text-sm font-medium transition ${
+                  selected
+                    ? 'bg-white text-zinc-950'
+                    : 'bg-zinc-800 text-zinc-200 ring-1 ring-white/10 active:bg-zinc-700'
+                }`}
+                aria-pressed={selected}
+              >
+                {pointer.name}
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={toggleAuto}
+          className={`mt-auto w-full rounded-xl px-4 py-4 text-base font-semibold transition ${
+            autoEnabled
+              ? 'bg-amber-300 text-zinc-950'
+              : 'bg-zinc-800 text-zinc-200 ring-1 ring-white/10'
+          }`}
+          aria-pressed={autoEnabled}
+        >
+          {autoEnabled ? 'Auto: activo' : 'Auto: apagado'}
+        </button>
       </div>
     </div>
   );
