@@ -1,0 +1,43 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  deploy-worker:
+    name: Deploy worker y mando web
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      # URLs públicas que se incrustan en el build del mando/tele (Vite).
+      # Se pueden sobreescribir con Variables del repositorio en GitHub (Settings > Variables).
+      VITE_RELAY_URL: ${{ vars.VITE_RELAY_URL || 'wss://cat-pounce-relay.kimo-grafico.workers.dev/ws' }}
+      VITE_REMOTE_URL: ${{ vars.VITE_REMOTE_URL || 'https://cat-pounce-relay.kimo-grafico.workers.dev/remote.html' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      - name: Compilar web (tele + mando)
+        run: pnpm build
+
+      - name: Desplegar Worker + assets a Cloudflare
+        run: pnpm exec wrangler deploy --config worker/wrangler.jsonc
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
