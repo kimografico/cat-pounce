@@ -1,125 +1,118 @@
 import type { Pointer } from './types';
 
+// Path original del SVG (cabeza arriba, viewBox 486.1 x 468.5)
+const BODY = new Path2D(`
+M485.9,175.8c-0.7-3.6-2.3-7-4.4-10c-11.3-16.4-24.2-31.4-39.9-44c-3.7-3-7.6-5.7-11.7-8.1
+c-18.9-14.5-40-24-63.6-28c-15.2-2.6-29.6-7.6-42.2-16.7c-2.8-2-5.3-4.2-7.6-6.6c-2.5-2.7-2.8-6.6-0.9-9.8c0,0,0-0.1,0.1-0.1
+c1.8-3.1,1.6-7-0.6-9.9c-1.3-1.8-3.1-2.9-5.1-3.4c-2.6-0.6-4.5-2.7-5.4-5.1C299,18.6,280.4,1.5,266.6,0.1c-3.6-0.4-7,0.1-10.2,1.4
+c-3.8,1.5-4,3.2-0.8,5.5c3.5,2.5,7.3,4.6,10.9,7c5,3.4,9.5,7.4,8.4,14.1c-1.1,6.4-6.7,8.3-12.1,9.6c-6.5,1.6-13.1,2.8-19.7,3.1
+c-6.6-0.4-13.2-1.5-19.7-3.1c-5.4-1.4-11-3.2-12.1-9.6c-1.1-6.7,3.4-10.7,8.4-14.1c3.6-2.4,7.4-4.5,10.9-7c3.2-2.3,3-4.1-0.8-5.5
+c-3.2-1.3-6.6-1.8-10.2-1.4c-13.8,1.4-32.4,18.5-38.1,33.9c-0.9,2.5-2.8,4.5-5.4,5.1c-1.9,0.5-3.7,1.6-5.1,3.4
+c-2.1,2.8-2.3,6.8-0.6,9.9c0,0,0,0.1,0.1,0.1c1.8,3.2,1.5,7.1-0.9,9.8c-2.2,2.4-4.8,4.6-7.6,6.6c-12.7,9.2-27,14.2-42.2,16.7
+c-23.6,4-44.7,13.5-63.6,28c-4.1,2.4-8,5.1-11.7,8.1c-15.7,12.5-28.6,27.6-39.9,44c-2.1,3-3.6,6.4-4.4,10c-0.6,3,0.4,5.8,3.1,7.3
+c2.5,1.4,5.1,0.9,7.2-1.4c1.5-1.5,3.4-2.7,5-4.1c10.3-9.2,22.2-14.6,36-16.3c4.9-0.6,9.9,0.9,14.7-0.8c2,0.4,3.9,0.7,5.9,1.2
+c33.6,7.8,62.4,23.2,83.7,51.2c10.6,14,23.2,26.1,36.9,37c9.3,7.4,20.2,12.8,28.4,21.8c2.9,3.2,5.9,6.3,9.4,8.8
+c2.5,1.8,4,4.7,4.2,7.8l8.5,180.1l8.5-180.1c0.1-3.1,1.6-6,4.2-7.8c3.5-2.5,6.5-5.7,9.4-8.8c8.2-9,19-14.4,28.4-21.8
+c13.7-10.9,26.3-23,36.9-37c21.3-28,50.1-43.4,83.7-51.2c1.9-0.5,3.9-0.8,5.9-1.2c4.8,1.7,9.7,0.2,14.7,0.8
+c13.8,1.7,25.7,7.1,36,16.3c1.6,1.4,3.5,2.6,5,4.1c2.2,2.2,4.7,2.7,7.2,1.4C485.6,181.6,486.5,178.8,485.9,175.8z
+`);
+
+// Manchas claras (ambos lados)
+const PATCHES = new Path2D(`
+M56.1,113.7c2.9,0.3,4,2.2,3.9,4.8c-0.1,3.3-0.3,6.6-0.8,9.9c-0.5,3.9,0.7,6.3,4.8,7.3
+c4.8,1.2,5.4,3.4,2.5,7.5c-1.9,2.6-4.4,4.6-7.2,6.1c-3.6,1.9-2.8,3.2,0.1,5.1c2.5,1.7,6.1,2.3,6.6,6.2c-4.8,1.7-9.7,0.2-14.7,0.8
+c-13.8,1.7-25.7,7.1-36,16.3c-1.6,1.4-3.5,2.6-5,4.1c-2.2,2.2-4.7,2.7-7.2,1.4c-2.7-1.5-3.7-4.3-3.1-7.3c0.7-3.6,2.3-7,4.4-10
+c11.3-16.4,24.2-31.4,39.9-44C48.2,118.8,52,116.1,56.1,113.7z
+M164.6,115.4c-5.3-7.7-10.7-15.3-14.1-23.9c-1.6-4-1.2-7.3,2.9-10.4c8-5.9,15.5-12.5,23.2-18.9
+c9-7.4,12.8-7.6,22.1-0.8c6.7,4.9,14,8.2,22.3,9.3c5.2,0.7,7.4,3.7,4.7,8.3c-4.5,7.7-2.1,15.2-1.2,22.8
+c1.6,13.6,5.9,26.6,9.5,39.7c0.4,1.4,0.8,2.9,1,4.4c0.4,2.5,2.3,5.8-0.4,7.3c-2.6,1.4-4.8-1.6-6.7-3.3
+c-10.8-9.9-18.3-22.4-26.1-34.5c-4-6.1-7.4-12.6-11.1-18.9c-3.8-6.5-13-9.8-20-7.1c-3.9,1.5-5.2,4.8-6,8.5
+C163.5,103.7,164.9,109.5,164.6,115.4z
+M235.4,261.3c-3.9-13.9-8.7-26.7-16.4-38.2C229.3,222.9,240,247.1,235.4,261.3z
+M430,113.7c-2.9,0.3-4,2.2-3.9,4.8c0.1,3.3,0.3,6.6,0.8,9.9c0.5,3.9-0.7,6.3-4.8,7.3
+c-4.8,1.2-5.4,3.4-2.5,7.5c1.9,2.6,4.4,4.6,7.2,6.1c3.6,1.9,2.8,3.2-0.1,5.1c-2.5,1.7-6.1,2.3-6.6,6.2c4.8,1.7,9.7,0.2,14.7,0.8
+c13.8,1.7,25.7,7.1,36,16.3c1.6,1.4,3.5,2.6,5,4.1c2.2,2.2,4.7,2.7,7.2,1.4c2.7-1.5,3.7-4.3,3.1-7.3c-0.7-3.6-2.3-7-4.4-10
+c-11.3-16.4-24.2-31.4-39.9-44C437.9,118.8,434.1,116.1,430,113.7z
+M321.5,115.4c5.3-7.7,10.7-15.3,14.1-23.9c1.6-4,1.2-7.3-2.9-10.4c-8-5.9-15.5-12.5-23.2-18.9
+c-9-7.4-12.8-7.6-22.1-0.8c-6.7,4.9-14,8.2-22.3,9.3c-5.2,0.7-7.4,3.7-4.7,8.3c4.5,7.7,2.1,15.2,1.2,22.8
+c-1.6,13.6-5.9,26.6-9.5,39.7c-0.4,1.4-0.8,2.9-1,4.4c-0.4,2.5-2.3,5.8,0.4,7.3c2.6,1.4,4.8-1.6,6.7-3.3
+c10.8-9.9,18.3-22.4,26.1-34.5c4-6.1,7.4-12.6,11.1-18.9c3.8-6.5,13-9.8,20-7.1c3.9,1.5,5.2,4.8,6,8.5
+C322.6,103.7,321.2,109.5,321.5,115.4z
+M250.7,261.3c3.9-13.9,8.7-26.7,16.4-38.2C256.8,222.9,246.1,247.1,250.7,261.3z
+`);
+
+const EYES = new Path2D(`
+M172.1,47.9a6.2,6.2 0 1,0 12.4,0a6.2,6.2 0 1,0 -12.4,0
+M301.6,47.9a6.2,6.2 0 1,0 12.4,0a6.2,6.2 0 1,0 -12.4,0
+`);
+
+const CENTER_X = 243;
+const TAIL_START_Y = 288.4;
+const TAIL_LENGTH = 180.1;
+const TAIL_HALF_WIDTH = 8.5;
+const STRIP = 12; // ancho de cada tira (unidades del SVG)
+const OVERLAP = 24; // solape hacia la derecha: elimina las rayas
+const SCALE = 0.2;
+
 export const mantaRay: Pointer = {
   id: 'manta-ray',
   name: 'Manta Ray',
   rotates: true,
 
   draw(ctx, time, speed) {
-    const movement = Math.min(speed / 300, 1);
-    const swimSpeed = 2.5 + speed / 450;
-    const flap = Math.sin(time * swimSpeed) * (2 + movement * 4);
+    const movement = Math.min(speed / 2000, 1);
+    const swimSpeed = 1.3 + speed / 500;
+    const finAmp = 75 + movement * 35;
+    const tailAmp = 30 + movement * 18;
 
     ctx.save();
 
-    // Cola
+    ctx.rotate(Math.PI / 2);
+    ctx.scale(SCALE, SCALE);
+    ctx.translate(-CENTER_X, -190);
+
+    // --- Cuerpo y aletas: tiras solapadas, de izquierda a derecha ---
+    for (let x0 = 0; x0 < 486; x0 += STRIP) {
+      const d = Math.abs(x0 + STRIP / 2 - CENTER_X) / CENTER_X; // 0 centro, 1 punta
+      const phase = time * swimSpeed - d * 2.4;
+      const dy = Math.sin(phase) * finAmp * Math.pow(d, 1.6);
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x0, -150, STRIP + OVERLAP, TAIL_START_Y + 300);
+      ctx.clip();
+      ctx.translate(0, dy);
+
+      ctx.fillStyle = '#00404A';
+      ctx.fill(BODY);
+      ctx.fillStyle = '#C9CEDA';
+      ctx.fill(PATCHES);
+      ctx.fillStyle = '#000';
+      ctx.fill(EYES);
+      ctx.restore();
+    }
+
+    // --- Cola ---
+    const steps = 14;
+    const left: [number, number][] = [];
+    const right: [number, number][] = [];
+
+    for (let i = 0; i <= steps; i++) {
+      const u = i / steps;
+      const y = TAIL_START_Y - 1 + u * (TAIL_LENGTH + 1);
+      const sway = Math.sin(time * swimSpeed * 0.9 - 1.2 - u * 4) * tailAmp * u * u;
+      const half = TAIL_HALF_WIDTH * (1 - u);
+      left.push([CENTER_X - half + sway, y]);
+      right.push([CENTER_X + half + sway, y]);
+    }
+
+    // Contorno cerrado: bajando por la izquierda y subiendo por la derecha
+    const outline = [...left, ...right.reverse()];
+
     ctx.beginPath();
-    ctx.moveTo(-25, 0);
-    ctx.lineTo(-49, Math.sin(time * 3) * 1.5);
-    ctx.strokeStyle = '#17232e';
-    ctx.lineWidth = 1.5;
-    ctx.lineCap = 'round';
-    ctx.stroke();
-
-    // Silueta triangular completa
-    ctx.beginPath();
-    ctx.moveTo(18, 0);
-
-    // Aleta superior
-    ctx.lineTo(8, -8);
-    ctx.lineTo(-13, -17 + flap * 0.5);
-    ctx.lineTo(-38, -34 + flap);
-    ctx.lineTo(-32, -12 + flap * 0.5);
-
-    // Parte trasera
-    ctx.lineTo(-25, 0);
-
-    // Aleta inferior
-    ctx.lineTo(-32, 12 - flap * 0.5);
-    ctx.lineTo(-38, 34 - flap);
-    ctx.lineTo(-13, 17 - flap * 0.5);
-    ctx.lineTo(8, 8);
+    for (const [x, y] of outline) ctx.lineTo(x, y);
     ctx.closePath();
-
-    ctx.fillStyle = '#172630';
-    ctx.fill();
-
-    // Ligeros matices en las aletas
-    ctx.beginPath();
-    ctx.moveTo(8, -8);
-    ctx.lineTo(-13, -17 + flap * 0.5);
-    ctx.lineTo(-38, -34 + flap);
-    ctx.lineTo(-23, -12);
-    ctx.closePath();
-    ctx.fillStyle = '#263d4a';
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(8, 8);
-    ctx.lineTo(-13, 17 - flap * 0.5);
-    ctx.lineTo(-38, 34 - flap);
-    ctx.lineTo(-23, 12);
-    ctx.closePath();
-    ctx.fillStyle = '#263d4a';
-    ctx.fill();
-
-    // Dos manchas blancas dorsales
-    ctx.fillStyle = '#e9e9df';
-
-    ctx.beginPath();
-    ctx.moveTo(7, -5);
-    ctx.lineTo(1, -8);
-    ctx.lineTo(-5, -10);
-    ctx.lineTo(-2, -5);
-    ctx.lineTo(5, -3);
-    ctx.closePath();
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.moveTo(7, 5);
-    ctx.lineTo(1, 8);
-    ctx.lineTo(-5, 10);
-    ctx.lineTo(-2, 5);
-    ctx.lineTo(5, 3);
-    ctx.closePath();
-    ctx.fill();
-
-    // Cuerno superior recto
-    ctx.beginPath();
-    ctx.moveTo(13, -5);
-    ctx.lineTo(28, -10);
-    ctx.lineTo(27, -5);
-    ctx.lineTo(16, -1);
-    ctx.closePath();
-    ctx.fillStyle = '#172630';
-    ctx.fill();
-
-    // Cuerno inferior recto
-    ctx.beginPath();
-    ctx.moveTo(13, 5);
-    ctx.lineTo(28, 10);
-    ctx.lineTo(27, 5);
-    ctx.lineTo(16, 1);
-    ctx.closePath();
-    ctx.fill();
-
-    // Boca
-    ctx.beginPath();
-    ctx.moveTo(17, 0);
-    ctx.lineTo(22, 0);
-    ctx.strokeStyle = '#080f15';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    // Ojos
-    ctx.fillStyle = '#050b10';
-
-    ctx.beginPath();
-    ctx.arc(12, -5, 1.2, 0, Math.PI * 2);
-    ctx.fill();
-
-    ctx.beginPath();
-    ctx.arc(12, 5, 1.2, 0, Math.PI * 2);
+    ctx.fillStyle = '#00404A';
     ctx.fill();
 
     ctx.restore();
