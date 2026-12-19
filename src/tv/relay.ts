@@ -20,7 +20,7 @@ function isLocalHostName(hostname: string): boolean {
   return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '::1';
 }
 
-function buildWebSocketUrl(room: string): string {
+export function buildWebSocketUrl(room: string): string {
   const url = new URL(window.location.href);
   const protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
 
