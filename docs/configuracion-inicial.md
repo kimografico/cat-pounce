@@ -23,7 +23,7 @@ Define el nombre (`cat-pounce`), las dependencias y los scripts. Fija pnpm con `
 | `pnpm lint` / `lint:fix`            | Pasa ESLint, sin o con arreglos automáticos.                     |
 | `pnpm format` / `format:check`      | Formatea con Prettier o solo comprueba.                          |
 | `pnpm test` / `test:watch`          | Vitest, una vez o en modo vigilancia.                            |
-| `pnpm worker:dev` / `worker:deploy` | Arranca o despliega el relay (`worker/`, tarea 10).              |
+| `pnpm worker:dev` / `worker:deploy` | Arranca o despliega el relay y los assets (`worker/`).           |
 
 Dependencias de la app: React y `qrcode` para el código QR de emparejamiento.
 
@@ -53,6 +53,13 @@ Plantilla de variables de entorno. Se copia a `.env` (que git ignora) y se relle
 
 - `VITE_RELAY_URL`: dirección WebSocket del relay de Cloudflare.
 - `VITE_REMOTE_URL`: dirección pública de `remote.html`, la que abre el QR de la tele.
+
+Los valores provisionales (`SUBDOMINIO`, `DOMINIO`) se ignoran a propósito: al copiar la plantilla tal cual, el desarrollo sigue usando el relay local del puerto 8787. Para apuntar al despliegue real, usa:
+
+```env
+VITE_RELAY_URL=wss://cat-pounce-relay.kimo-grafico.workers.dev/ws
+VITE_REMOTE_URL=https://cat-pounce-relay.kimo-grafico.workers.dev/remote.html
+```
 
 Las variables que empiezan por `VITE_` quedan visibles en el código del navegador, así que no pongas secretos ahí.
 
@@ -116,16 +123,16 @@ Deja fuera de git dependencias, `dist`, `.env` (pero no `.env.example`), `.wrang
 
 Permisos de OpenCode. Con la sintaxis de OpenCode 1:
 
-- Permite ver el estado de git y ejecutar `pnpm typecheck`.
-- Bloquea `git push`, ESLint, Prettier y Vitest, para cumplir las reglas de `AGENTS.md`.
+- Permite ver el estado de git y ejecutar `pnpm typecheck` y `pnpm test*`.
+- Bloquea `git push`, ESLint, Prettier y `pnpm exec vitest`, para cumplir las reglas de `AGENTS.md`.
 - Pide confirmación para cualquier otro comando.
 - Permite leer `.env.example`, pero no `.env`.
 
-Cuando llegue la fase de tests, relaja las líneas de `pnpm test*` y `vitest`.
+Los tests están escritos, pero `AGENTS.md` pide no ejecutarlos salvo que el usuario lo pida de forma explícita.
 
 ### `AGENTS.md`
 
-Instrucciones que OpenCode lee en cada sesión: stack, reglas y qué no hacer. Los tests se dejan para el final y ESLint y Prettier los pasas tú.
+Instrucciones que OpenCode lee en cada sesión: stack, reglas y qué no hacer. Los tests ya están escritos y los ejecutas tú cuando validas; ESLint y Prettier también los pasas tú.
 
 ### `spec.md`
 

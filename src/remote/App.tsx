@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { normalizeRoomCode } from '../core/protocol';
 import { pointers } from '../pointers';
+import { loadPointerId, savePointerId } from '../pointers/storage';
 import { TouchPad } from './TouchPad';
 import { createRelayConnection, type ConnectionStatus } from './connection';
 
@@ -55,7 +56,12 @@ export function App() {
   const [activeRoom, setActiveRoom] = useState(roomFromLocation);
   const [status, setStatus] = useState<ConnectionStatus>('idle');
   const [statusDetail, setStatusDetail] = useState<string | null>(null);
-  const [selectedPointer, setSelectedPointer] = useState<string>(pointers[0]?.id ?? 'laser');
+  const [selectedPointer, setSelectedPointer] = useState<string>(() => {
+    const saved = loadPointerId();
+    return saved && pointers.some((pointer) => pointer.id === saved)
+      ? saved
+      : (pointers[0]?.id ?? 'laser');
+  });
   const [autoEnabled, setAutoEnabled] = useState(false);
   const [mode, setMode] = useState<ControlMode>('joystick');
   const [isLandscape, setIsLandscape] = useState(isLandscapeOrientation);
@@ -137,6 +143,7 @@ export function App() {
   const sendPointer = (id: string) => {
     setSelectedPointer(id);
     setAutoEnabled(false);
+    savePointerId(id);
     connectionRef.current?.send({ type: 'pointer', id });
   };
 

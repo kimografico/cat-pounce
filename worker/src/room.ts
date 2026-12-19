@@ -2,6 +2,11 @@ import { isValidRoomCode, normalizeRoomCode, parseRemoteMessage } from '../../sr
 
 type Role = 'tv' | 'remote';
 
+/** Tiempo de inactividad antes de cerrar la sala y vaciar su estado. */
+const ROOM_IDLE_TTL_MS = 30 * 60 * 1000;
+/** Gracia para cerrar al compañero cuando un extremo abandona la sala. */
+const ORPHAN_GRACE_MS = 5 * 1000;
+
 interface SocketAttachment {
   room: string;
   role: Role;
@@ -61,6 +66,8 @@ function getAttachment(socket: WebSocket): SocketAttachment | null {
 
 export class CatRoom {
   private readonly ctx: DurableObjectState;
+  private alarmAt: number | null = null;
+  private closingRoom = false;
 
   constructor(ctx: DurableObjectState) {
     this.ctx = ctx;
@@ -119,6 +126,10 @@ export class CatRoom {
     }
     this.broadcastPeer(server, { type: 'peer', role: roleParam, event: 'joined' });
 
+    // Una conexión nueva descarta cualquier cierre pendiente de la sala vacía.
+    this.closingRoom = false;
+    this.armCleanup(ROOM_IDLE_TTL_MS, true);
+
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -142,14 +153,83 @@ export class CatRoom {
 
     // Solo reenvía mensajes válidos al resto de miembros de la sala.
     this.relay(ws, JSON.stringify(parsed));
+    this.armCleanup(ROOM_IDLE_TTL_MS);
   }
 
   webSocketClose(ws: WebSocket): void {
-    this.notifyPeerLeft(ws);
+    this.handleDeparture(ws);
   }
 
   webSocketError(ws: WebSocket): void {
+    this.handleDeparture(ws);
+  }
+
+  /** Cierra las conexiones y borra el estado de una sala que ya no se usa. */
+  async alarm(): Promise<void> {
+    this.alarmAt = null;
+    this.closingRoom = true;
+
+    for (const socket of this.ctx.getWebSockets()) {
+      if (socket.readyState !== WebSocket.OPEN) continue;
+      try {
+        socket.close(1000, 'Sala cerrada por inactividad.');
+      } catch {
+        // La conexión ya podía estar cerrada.
+      }
+    }
+
+    const storage = this.ctx.storage;
+    if (!storage) return;
+    try {
+      await storage.deleteAll();
+    } catch {
+      // No hay estado que borrar o la operación no está disponible.
+    }
+    try {
+      await storage.deleteAlarm();
+    } catch {
+      // El alarm ya se ha consumido; no hace falta reprogramarlo.
+    }
+  }
+
+  private handleDeparture(ws: WebSocket): void {
     this.notifyPeerLeft(ws);
+    // Los cierres provocados por el propio alarm no deben reprogramarlo.
+    if (this.closingRoom) return;
+
+    const attachment = getAttachment(ws);
+    const remaining = this.ctx
+      .getWebSockets()
+      .filter((socket) => socket !== ws && socket.readyState === WebSocket.OPEN);
+
+    // Si llegó otro cliente con el mismo rol, es una reconexión: no cerramos al compañero.
+    const replaced = attachment
+      ? remaining.some((socket) => getAttachment(socket)?.role === attachment.role)
+      : false;
+
+    this.armCleanup(replaced || remaining.length === 0 ? ROOM_IDLE_TTL_MS : ORPHAN_GRACE_MS);
+  }
+
+  /**
+   * Programa el cierre de la sala. Sin `reset`, se conserva el alarm más próximo.
+   * El storage puede no estar disponible en entornos de prueba simplificados.
+   */
+  private armCleanup(delayMs: number, reset = false): void {
+    const storage = this.ctx.storage;
+    if (!storage || typeof storage.setAlarm !== 'function') return;
+
+    const target = Date.now() + delayMs;
+    if (!reset && this.alarmAt !== null && this.alarmAt <= target) return;
+    this.alarmAt = target;
+
+    const scheduled =
+      reset && typeof storage.deleteAlarm === 'function'
+        ? storage.deleteAlarm().then(() => storage.setAlarm(target))
+        : storage.setAlarm(target);
+
+    void scheduled.catch(() => {
+      this.alarmAt = null;
+    });
   }
 
   private socketsByRole(): Partial<Record<Role, WebSocket>> {

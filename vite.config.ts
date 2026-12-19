@@ -15,7 +15,7 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(root, 'index.html'),
-        // remote.html se crea en la tarea 11 del spec; hasta entonces no se compila.
+        // Segunda entrada: el mando web se compila junto a la tele.
         ...(existsSync(remote) ? { remote } : {}),
       },
     },
@@ -25,7 +25,7 @@ export default defineConfig({
     include: ['src/**/*.test.ts', 'worker/src/**/*.test.ts'],
     coverage: {
       provider: 'v8',
-      // La tarea 12 del spec cubre solo la lógica pura de src/core.
+      // La cobertura se mide sobre la lógica pura; también hay tests de conexiones y del worker.
       include: ['src/core/**/*.ts'],
       thresholds: {
         statements: 85,

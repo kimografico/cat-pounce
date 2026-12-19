@@ -72,12 +72,14 @@ El móvil envía solo mensajes válidos (`src/core/protocol.ts`):
 
 ```ts
 type RemoteMessage =
-  | { type: 'move'; dx: number; dy: number } // -1..1
+  | { type: 'move'; dx: number; dy: number } // joystick, -1..1
   | { type: 'pointer'; id: string }
-  | { type: 'auto'; enabled: boolean };
+  | { type: 'auto'; enabled: boolean }
+  | { type: 'target'; x: number; y: number } // trackpad, posición normalizada 0..1
+  | { type: 'targetRelease' };
 ```
 
-El worker valida con `parseRemoteMessage()` y solo reenvía mensajes válidos al otro miembro de la sala.
+El worker valida con `parseRemoteMessage()` y solo reenvía mensajes válidos al otro miembro de la sala. `parseRemoteMessage` exige números finitos, rangos válidos y ninguna propiedad extra.
 
 ## Relay (Worker + Durable Object)
 
@@ -111,6 +113,15 @@ Tanto tele como móvil:
 
 Además, el mismo rol puede reconectar y reemplaza su sesión anterior en la sala.
 
+### Cierre de salas
+
+Una sala no se queda abierta indefinidamente:
+
+- Si se va uno de los dos extremos, el compañero recibe `peer left` y se cierra solo tras **5 s** de gracia (para no cortar una reconexión inmediata).
+- Si llega un cliente nuevo con el mismo rol que el que se fue, se cancela ese cierre: es una reconexión, no una sala vacía.
+- Toda conexión o mensaje válido rearma un **alarm de 30 min**. Cuando salta, el Durable Object cierra los sockets abiertos (`1000`) y borra el estado de la sala.
+- Los clientes interpretan ese cierre como una desconexión normal y vuelven a conectarse. La sala queda limpia, aunque el Durable Object siga existiendo de forma latente en Cloudflare.
+
 ## Configuración para probar en remoto
 
 ### 1. Build y despliegue
@@ -122,15 +133,13 @@ pnpm worker:deploy
 
 El deploy publica el Worker y los assets (`remote.html`) en el subdominio `workers.dev` (salvo que haya dominio propio).
 
-### 2. URL esperada
-
-Con la cuenta actual, la URL pública esperada es:
+### 2. URL del despliegue actual
 
 - Worker / mando: `https://cat-pounce-relay.kimo-grafico.workers.dev/remote.html`
 - Health: `https://cat-pounce-relay.kimo-grafico.workers.dev/health`
 - WebSocket: `wss://cat-pounce-relay.kimo-grafico.workers.dev/ws`
 
-(La URL exacta la confirma la salida de `wrangler deploy`).
+Si el despliegue cambia de subdominio, la salida de `wrangler deploy` muestra la nueva URL.
 
 ### 3. Variables de la tele
 

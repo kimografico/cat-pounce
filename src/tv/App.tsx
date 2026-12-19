@@ -12,6 +12,7 @@ import {
 import { stepOrientation } from '../core/orientation';
 import { createRoomCode, normalizeRoomCode } from '../core/protocol';
 import { pointers, type Pointer } from '../pointers';
+import { loadPointerId, savePointerId } from '../pointers/storage';
 import { createTvRelayConnection, type TvConnectionStatus } from './relay';
 
 const CENTER_KEYS = new Set(['Enter', ' ']);
@@ -268,7 +269,9 @@ export function App() {
     let lastTime: number | null = null;
     let movement = createMovementState(window.innerWidth / 2, window.innerHeight / 2);
     let angle = 0;
-    let pointerIndex = 0;
+    const savedPointerId = loadPointerId();
+    const savedPointerIndex = savedPointerId ? pointers.findIndex((p) => p.id === savedPointerId) : -1;
+    let pointerIndex = savedPointerIndex >= 0 ? savedPointerIndex : 0;
     let centerDownAt: number | null = null;
     let autoEnabled = false;
     let autoState: AutoState | null = null;
@@ -336,12 +339,17 @@ export function App() {
 
     const selectNextPointer = () => {
       pointerIndex = (pointerIndex + 1) % pointers.length;
+      const selected = pointers[pointerIndex];
+      if (selected) {
+        savePointerId(selected.id);
+      }
     };
 
     const selectPointerById = (id: string) => {
       const index = pointers.findIndex((pointer) => pointer.id === id);
       if (index >= 0) {
         pointerIndex = index;
+        savePointerId(id);
       }
     };
 

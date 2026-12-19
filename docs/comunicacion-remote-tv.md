@@ -6,7 +6,7 @@ Este documento explica cómo se ha montado la comunicación entre la tele y el m
 
 La tele y el móvil deben poder hablar entre sí por Internet:
 
-- el móvil envía mensajes (`move`, `pointer`, `auto`);
+- el móvil envía mensajes (`move`, `pointer`, `auto`, `target`, `targetRelease`);
 - la tele los recibe y mueve el puntero.
 
 No vale con que ambos estén en la misma red local de forma directa: el control remoto tiene que funcionar a través de una URL web (`remote.html`) contra un servicio desplegado. Para eso hace falta un "punto de encuentro" en la nube. Ese punto de encuentro es el **relay**.
@@ -123,9 +123,11 @@ El contrato del spec es:
 
 ```ts
 type RemoteMessage =
-  | { type: 'move'; dx: number; dy: number }
+  | { type: 'move'; dx: number; dy: number } // joystick, -1..1
   | { type: 'pointer'; id: string }
-  | { type: 'auto'; enabled: boolean };
+  | { type: 'auto'; enabled: boolean }
+  | { type: 'target'; x: number; y: number } // trackpad, 0..1
+  | { type: 'targetRelease' };
 ```
 
 La validación está en `src/core/protocol.ts` (lógica pura, sin DOM):
@@ -133,6 +135,8 @@ La validación está en `src/core/protocol.ts` (lógica pura, sin DOM):
 - `move`: `dx` y `dy` deben ser números finitos.
 - `pointer`: `id` debe ser un string no vacío.
 - `auto`: `enabled` debe ser booleano.
+- `target`: `x` e `y` deben ser números finitos entre 0 y 1 (posición normalizada del panel).
+- `targetRelease`: solo la propiedad `type`.
 - No se aceptan propiedades extra.
 
 Ejemplo de rechazo:
@@ -169,6 +173,8 @@ if (previous) {
 ```
 
 Esto simplifica la reconexión (tarea 10): si la tele recarga, puede volver a entrar como `tv` sin bloquear la sala.
+
+Para que la sala tampoco quede abierta cuando nadie la usa, el DO programa un `alarm`: 5 s después de que se vaya un extremo cierra al compañero (salvo que haya llegado un sustituto del mismo rol), y 30 min después de la última conexión o mensaje válido cierra los sockets y borra el estado con `deleteAll()`.
 
 ## Por qué la prueba se hace con `node -e`
 
@@ -215,10 +221,6 @@ También se puede probar desde la consola del navegador (F12).
 - `worker/src/room.ts`: Durable Object `CatRoom`.
 - `worker/wrangler.jsonc`: configuración de Wrangler.
 
-## Qué falta para las siguientes tareas
+## Estado actual
 
-La tarea 8 solo monta el relay. Todavía no hay UI ni conexión real desde la app:
-
-- **Tarea 9**: crear `remote.html` (panel táctil) que envíe estos mensajes.
-- **Tarea 10**: conectar la tele al relay, mostrar QR/código y reconectar si se corta.
-- **Tarea 11**: desplegar el Worker y probar con un móvil real.
+Este documento describe la decisión original de la tarea 8. Después se completaron las tareas 9-12: `remote.html` envía estos mensajes desde el joystick y el trackpad, la tele muestra el QR y reconecta, el Worker está desplegado sirviendo también los assets, y la lógica pura y el relay tienen tests. El resumen final está en `README.md` y las decisiones de diseño en `docs/arquitectura.md`.
