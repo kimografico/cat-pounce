@@ -22,7 +22,7 @@ export default defineConfig({
   },
   test: {
     environment: 'node',
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'worker/src/**/*.test.ts'],
     coverage: {
       provider: 'v8',
       // La tarea 12 del spec cubre solo la lógica pura de src/core.
