@@ -19,11 +19,11 @@ Fase 1 ya está comiteada (`tests fase I`). Este plan cubre las fases pendientes
 - [x] `src/tv/relay.ts`: estados, parseo de mensajes (`peer`, `error`, `RemoteMessage`), no reconecta tras cierre manual.
 - [x] `src/remote/connection.ts`: estados, envío solo con socket abierto, no reconecta tras cierre manual.
 
-## Fase IV — Contrato de punteros
-- [ ] IDs únicos y no vacíos.
-- [ ] Nombres no vacíos.
-- [ ] Registro contiene los punteros esperados.
-- [ ] Cada puntero define `draw` y `rotates` booleano.
+## Fase IV — Contrato de punteros ✅
+- [x] IDs únicos y no vacíos.
+- [x] Nombres no vacíos.
+- [x] Registro contiene los punteros esperados.
+- [x] Cada puntero define `draw` y `rotates` booleano.
 
 ## Fase V — Ajustes finales de cobertura/config
 - [ ] Ajustar config de tests/cobertura si hace falta para incluir worker/punteros.
