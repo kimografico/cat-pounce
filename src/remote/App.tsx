@@ -54,8 +54,11 @@ function isLandscapeOrientation(): boolean {
 export function App() {
   const [roomInput, setRoomInput] = useState(roomFromLocation);
   const [activeRoom, setActiveRoom] = useState(roomFromLocation);
-  const [status, setStatus] = useState<ConnectionStatus>('idle');
-  const [statusDetail, setStatusDetail] = useState<string | null>(null);
+  const [connectionState, setConnectionState] = useState<{
+    room: string;
+    status: ConnectionStatus;
+    detail: string | null;
+  }>({ room: '', status: 'idle', detail: null });
   const [selectedPointer, setSelectedPointer] = useState<string>(() => {
     const saved = loadPointerId();
     return saved && pointers.some((pointer) => pointer.id === saved)
@@ -68,6 +71,8 @@ export function App() {
   const connectionRef = useRef<ReturnType<typeof createRelayConnection> | null>(null);
 
   const room = useMemo(() => normalizeRoomCode(activeRoom), [activeRoom]);
+  const status = connectionState.room === room ? connectionState.status : 'idle';
+  const statusDetail = connectionState.room === room ? connectionState.detail : null;
 
   useEffect(() => {
     const updateOrientation = () => {
@@ -102,16 +107,13 @@ export function App() {
     connectionRef.current = null;
 
     if (!room) {
-      setStatus('idle');
-      setStatusDetail(null);
       return;
     }
 
     const connection = createRelayConnection({
       room,
       onStatusChange: (next, detail) => {
-        setStatus(next);
-        setStatusDetail(detail ?? null);
+        setConnectionState({ room, status: next, detail: detail ?? null });
       },
     });
     connectionRef.current = connection;
@@ -176,6 +178,7 @@ export function App() {
     return (
       <div className="relative h-dvh w-full overflow-hidden bg-zinc-950 text-zinc-100">
         <TouchPad
+          key={mode}
           mode={mode}
           onMove={handleMove}
           onTarget={handleTarget}
@@ -274,6 +277,7 @@ export function App() {
         </div>
 
         <TouchPad
+          key={mode}
           mode={mode}
           onMove={handleMove}
           onTarget={handleTarget}

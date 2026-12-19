@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import worker, { CatRoom } from './index';
+import worker, { type CatRoom } from './index';
 
 describe('worker fetch', () => {
   it('responde health ok', async () => {

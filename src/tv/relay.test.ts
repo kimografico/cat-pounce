@@ -10,14 +10,14 @@ class MockWebSocket {
   readyState = MockWebSocket.CONNECTING;
   url: string;
   sent: string[] = [];
-  private listeners = new Map<string, Array<(event?: any) => void>>();
+  private listeners = new Map<string, Array<(event?: unknown) => void>>();
 
   constructor(url: string) {
     this.url = url;
     MockWebSocket.instances.push(this);
   }
 
-  addEventListener(type: string, listener: (event?: any) => void) {
+  addEventListener(type: string, listener: (event?: unknown) => void) {
     const list = this.listeners.get(type) ?? [];
     list.push(listener);
     this.listeners.set(type, list);
@@ -32,7 +32,7 @@ class MockWebSocket {
     this.emit('close');
   }
 
-  emit(type: string, event?: any) {
+  emit(type: string, event?: unknown) {
     for (const listener of this.listeners.get(type) ?? []) listener(event);
   }
 
@@ -79,14 +79,14 @@ describe('buildWebSocketUrl (tv)', () => {
 
   it('usa VITE_RELAY_URL cuando es pública/válida', () => {
     vi.stubEnv('VITE_RELAY_URL', 'wss://relay.example.com/ws');
-    (globalThis.window as any).location.href = 'https://game.example.com/index.html';
+    (globalThis.window as Window).location.href = 'https://game.example.com/index.html';
 
     expect(buildWebSocketUrl('ABC123')).toBe('wss://relay.example.com/ws?room=ABC123&role=tv');
   });
 
   it('ignora VITE_RELAY_URL local si la página es pública', () => {
     vi.stubEnv('VITE_RELAY_URL', 'ws://127.0.0.1:8787/ws');
-    (globalThis.window as any).location.href = 'https://game.example.com/index.html';
+    (globalThis.window as Window).location.href = 'https://game.example.com/index.html';
 
     expect(buildWebSocketUrl('ABC123')).toBe('wss://game.example.com/ws?room=ABC123&role=tv');
   });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import { clampToBottomThird, createAutoState, stepAuto, type AutoState } from '../core/auto';
 import {
@@ -214,7 +214,7 @@ export function App() {
   const [connectionStatus, setConnectionStatus] = useState<TvConnectionStatus>(room ? 'connecting' : 'idle');
   const [peerConnected, setPeerConnected] = useState(false);
   const [showPairing, setShowPairing] = useState(true);
-  const [remoteUrl, setRemoteUrl] = useState(() => buildRemoteUrl(room));
+  const remoteUrl = useMemo(() => buildRemoteUrl(room), [room]);
   const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
 
   useEffect(() => {
@@ -224,23 +224,12 @@ export function App() {
   }, [room]);
 
   useEffect(() => {
-    // Al conectar un móvil, ocultamos el código para no tapar el juego.
-    if (peerConnected) {
-      setShowPairing(false);
-    }
-  }, [peerConnected]);
-
-  useEffect(() => {
-    const nextRemoteUrl = buildRemoteUrl(room);
-    setRemoteUrl(nextRemoteUrl);
-
     if (!showPairing || peerConnected) {
-      setQrDataUrl(null);
       return;
     }
 
     let cancelled = false;
-    void QRCode.toDataURL(nextRemoteUrl, {
+    void QRCode.toDataURL(remoteUrl, {
       width: 220,
       margin: 1,
       errorCorrectionLevel: 'M',
@@ -256,7 +245,7 @@ export function App() {
     return () => {
       cancelled = true;
     };
-  }, [room, showPairing, peerConnected]);
+  }, [remoteUrl, showPairing, peerConnected]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -445,6 +434,10 @@ export function App() {
           },
           onPeerChange: (event) => {
             setPeerConnected(event === 'joined');
+            // Al conectar un móvil, ocultamos el código para no tapar el juego.
+            if (event === 'joined') {
+              setShowPairing(false);
+            }
             if (event === 'left') {
               remoteInput = { x: 0, y: 0 };
               targetPosition = null;

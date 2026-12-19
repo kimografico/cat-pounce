@@ -2,6 +2,15 @@ import { isValidRoomCode, normalizeRoomCode, parseRemoteMessage } from '../../sr
 
 type Role = 'tv' | 'remote';
 
+/** Superficie mínima de WebSocket que usa el relay (permite mocks simples en tests). */
+interface RelaySocket {
+  readonly readyState: number;
+  send(data: string): void;
+  close(code?: number, reason?: string): void;
+  serializeAttachment(value: unknown): void;
+  deserializeAttachment(): unknown;
+}
+
 /** Tiempo de inactividad antes de cerrar la sala y vaciar su estado. */
 const ROOM_IDLE_TTL_MS = 30 * 60 * 1000;
 /** Gracia para cerrar al compañero cuando un extremo abandona la sala. */
@@ -34,18 +43,18 @@ function isRole(value: string | null): value is Role {
   return value === 'tv' || value === 'remote';
 }
 
-function send(socket: WebSocket, message: ErrorMessage | WelcomeMessage | PeerMessage) {
+function send(socket: RelaySocket, message: ErrorMessage | WelcomeMessage | PeerMessage) {
   if (socket.readyState === WebSocket.OPEN) {
     socket.send(JSON.stringify(message));
   }
 }
 
-function closeWithError(socket: WebSocket, code: ErrorMessage['code'], message: string) {
+function closeWithError(socket: RelaySocket, code: ErrorMessage['code'], message: string) {
   send(socket, { type: 'error', code, message });
   socket.close(1008, message);
 }
 
-function getAttachment(socket: WebSocket): SocketAttachment | null {
+function getAttachment(socket: RelaySocket): SocketAttachment | null {
   try {
     const value = socket.deserializeAttachment();
     if (
@@ -65,6 +74,8 @@ function getAttachment(socket: WebSocket): SocketAttachment | null {
 }
 
 export class CatRoom {
+  // Marca nominal exigida por las versiones actuales de los tipos de Workers.
+  declare readonly [Rpc.__DURABLE_OBJECT_BRAND]: never;
   private readonly ctx: DurableObjectState;
   private alarmAt: number | null = null;
   private closingRoom = false;
@@ -133,7 +144,7 @@ export class CatRoom {
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  webSocketMessage(ws: WebSocket, message: string | ArrayBuffer): void {
+  webSocketMessage(ws: RelaySocket, message: string | ArrayBuffer): void {
     const attachment = getAttachment(ws);
     if (!attachment) {
       closeWithError(ws, 'invalid_message', 'Sesión no válida.');
@@ -156,11 +167,11 @@ export class CatRoom {
     this.armCleanup(ROOM_IDLE_TTL_MS);
   }
 
-  webSocketClose(ws: WebSocket): void {
+  webSocketClose(ws: RelaySocket): void {
     this.handleDeparture(ws);
   }
 
-  webSocketError(ws: WebSocket): void {
+  webSocketError(ws: RelaySocket): void {
     this.handleDeparture(ws);
   }
 
@@ -192,7 +203,7 @@ export class CatRoom {
     }
   }
 
-  private handleDeparture(ws: WebSocket): void {
+  private handleDeparture(ws: RelaySocket): void {
     this.notifyPeerLeft(ws);
     // Los cierres provocados por el propio alarm no deben reprogramarlo.
     if (this.closingRoom) return;
@@ -243,7 +254,7 @@ export class CatRoom {
     return result;
   }
 
-  private relay(sender: WebSocket, message: string): void {
+  private relay(sender: RelaySocket, message: string): void {
     for (const socket of this.ctx.getWebSockets()) {
       if (socket === sender) continue;
       if (socket.readyState !== WebSocket.OPEN) continue;
@@ -251,14 +262,14 @@ export class CatRoom {
     }
   }
 
-  private broadcastPeer(sender: WebSocket, message: PeerMessage): void {
+  private broadcastPeer(sender: RelaySocket, message: PeerMessage): void {
     for (const socket of this.ctx.getWebSockets()) {
       if (socket === sender) continue;
       send(socket, message);
     }
   }
 
-  private notifyPeerLeft(ws: WebSocket): void {
+  private notifyPeerLeft(ws: RelaySocket): void {
     const attachment = getAttachment(ws);
     if (!attachment) return;
     this.broadcastPeer(ws, { type: 'peer', role: attachment.role, event: 'left' });

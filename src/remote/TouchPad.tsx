@@ -77,14 +77,6 @@ export function TouchPad({
     onReleaseRef.current = onRelease;
   }, [onRelease]);
 
-  // Al cambiar de modo, suelta cualquier gesto en curso.
-  useEffect(() => {
-    pointerIdRef.current = null;
-    moveRef.current = { dx: 0, dy: 0 };
-    setPadState(IDLE_PAD);
-    setTrackpadState(IDLE_TRACKPAD);
-  }, [mode]);
-
   // En modo joystick se envía la dirección en cada frame (como antes).
   useEffect(() => {
     if (disabled || mode !== 'joystick') return;
