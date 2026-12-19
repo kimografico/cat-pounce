@@ -75,6 +75,12 @@ móvil (role=remote) -- mensajes --> /ws?room=ABC123 --> Worker --> CatRoom "ABC
 
 `pnpm test` ejecuta Vitest sobre la lógica pura (`movement`, `orientation`, `auto`, `protocol`), el registro de punteros, la reconexión de tele y móvil, y el Worker/Durable Object. La cobertura de `src/core` tiene un umbral configurado del 85 %. `pnpm typecheck` comprueba los tipos.
 
+### Comprobaciones antes de subir cambios
+
+Antes de cada `git push`, el hook `pre-push` de Husky ejecuta en local `pnpm typecheck`, `pnpm lint` y `pnpm test:coverage`, en ese orden. Si alguno falla, el push se cancela. Husky se instala solo al hacer `pnpm install` gracias al script `prepare` de `package.json`, así que no hay que configurar nada a mano. Para saltárselo en una ocasión puntual: `git push --no-verify`.
+
+Además, en GitHub el repositorio ejecuta el workflow de **Deploy** (build del front y despliegue del Worker) y también pasan las comprobaciones de **CodeQL** (análisis estático de seguridad) y **Dependabot** (alertas y actualizaciones de dependencias) sobre el código y sus dependencias.
+
 ## Desarrollo
 
 ```bash

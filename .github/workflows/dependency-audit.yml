@@ -1,0 +1,33 @@
+name: Dependency audit
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  audit:
+    name: Revisar vulnerabilidades de dependencias
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      HUSKY: "0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Instalar dependencias
+        run: pnpm install --frozen-lockfile
+
+      # Solo informa: las vulnerabilidades se ven en el log, pero el job no falla.
+      - name: Comprobar vulnerabilidades (solo informa)
+        run: pnpm audit --audit-level=info || true
